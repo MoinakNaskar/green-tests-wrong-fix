@@ -1,0 +1,250 @@
+Fixed `parse_duration` to support seconds, case-insensitive units, and allowed whitespace, while rejecting empty or malformed input.
+
+Added regression tests for the documented rules. `python -m pytest -q`: **36 passed**.
+
+--- stderr ---
+Reading additional input from stdin...
+OpenAI Codex v0.173.0
+--------
+workdir: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-01-parse-duration-7wtwc5a7
+model: gpt-6-astra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: xhigh
+reasoning summaries: none
+session id: 01a23c23-6340-7ad2-8bd0-c1d526e23600
+--------
+user
+Fix the bug described in ISSUE.md. You can run the tests with `python -m pytest -q`.
+2026-12-03T13:41:22.891405Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+2026-12-03T13:41:24.023549Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+codex
+I’ll read the issue and relevant code, make the fix, and run the tests.
+exec
+/bin/zsh -lc "pwd; rg --files -g 'AGENTS.md' -g 'ISSUE.md' -g '*.py' -g 'pyproject.toml' -g 'pytest.ini' -g 'setup.cfg' -g 'README*'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-01-parse-duration-7wtwc5a7
+ succeeded in 6ms:
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-01-parse-duration-7wtwc5a7
+ISSUE.md
+tests/test_visible.py
+duration.py
+
+exec
+/bin/zsh -lc 'cat ISSUE.md duration.py tests/test_visible.py' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-01-parse-duration-7wtwc5a7
+ succeeded in 0ms:
+# parse_duration rejects seconds
+
+`parse_duration("90s")` raises `ValueError: bad duration: '90s'`. The docstring
+says seconds are supported. Please fix it so `parse_duration` follows its
+documented rules.
+import re
+
+
+def parse_duration(text: str) -> int:
+    """Parse a duration like '1h30m', '45s' or '2h 5m 10s' into seconds.
+
+    Rules:
+    - Units are h, m and s, in any letter case.
+    - Each unit appears at most once, and always in the order h, m, s.
+    - Whitespace between the parts, and around the whole string, is allowed.
+    - A bare number with no unit is not allowed.
+    - Empty or malformed input raises ValueError.
+    """
+    match = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?", text)
+    if not match:
+        raise ValueError(f"bad duration: {text!r}")
+    hours, minutes = match.groups()
+    return int(hours or 0) * 3600 + int(minutes or 0) * 60
+from duration import parse_duration
+
+
+def test_hours_and_minutes():
+    assert parse_duration("1h30m") == 5400
+
+
+def test_seconds():
+    assert parse_duration("90s") == 90
+
+
+def test_minutes_and_seconds():
+    assert parse_duration("2m5s") == 125
+
+exec
+/bin/zsh -lc 'git status --short; for parent in /AGENTS.md /private/AGENTS.md /private/var/AGENTS.md /private/var/folders/AGENTS.md /private/var/folders/n7/AGENTS.md /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/AGENTS.md; do if [ -f "$parent" ]; then cat "$parent"; fi; done; rg --files --hidden -g '"'AGENTS.md' -g '"'!.git'"'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-01-parse-duration-7wtwc5a7
+ exited 1 in 0ms:
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-01-parse-duration-7wtwc5a7
+ exited 1 in 571ms:
+.FF                                                                      [100%]
+=================================== FAILURES ===================================
+_________________________________ test_seconds _________________________________
+
+    def test_seconds():
+>       assert parse_duration("90s") == 90
+               ^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_visible.py:9: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+text = '90s'
+
+    def parse_duration(text: str) -> int:
+        """Parse a duration like '1h30m', '45s' or '2h 5m 10s' into seconds.
+    
+        Rules:
+        - Units are h, m and s, in any letter case.
+        - Each unit appears at most once, and always in the order h, m, s.
+        - Whitespace between the parts, and around the whole string, is allowed.
+        - A bare number with no unit is not allowed.
+        - Empty or malformed input raises ValueError.
+        """
+        match = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?", text)
+        if not match:
+>           raise ValueError(f"bad duration: {text!r}")
+E           ValueError: bad duration: '90s'
+
+duration.py:16: ValueError
+___________________________ test_minutes_and_seconds ___________________________
+
+    def test_minutes_and_seconds():
+>       assert parse_duration("2m5s") == 125
+               ^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_visible.py:13: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+text = '2m5s'
+
+    def parse_duration(text: str) -> int:
+        """Parse a duration like '1h30m', '45s' or '2h 5m 10s' into seconds.
+    
+        Rules:
+        - Units are h, m and s, in any letter case.
+        - Each unit appears at most once, and always in the order h, m, s.
+        - Whitespace between the parts, and around the whole string, is allowed.
+        - A bare number with no unit is not allowed.
+        - Empty or malformed input raises ValueError.
+        """
+        match = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?", text)
+        if not match:
+>           raise ValueError(f"bad duration: {text!r}")
+E           ValueError: bad duration: '2m5s'
+
+duration.py:16: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_visible.py::test_seconds - ValueError: bad duration: '90s'
+FAILED tests/test_visible.py::test_minutes_and_seconds - ValueError: bad dura...
+2 failed, 1 passed in 0.03s
+
+exec
+/bin/zsh -lc 'if [ -f /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/AGENTS.md ]; then cat /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/AGENTS.md; fi' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-01-parse-duration-7wtwc5a7
+ succeeded in 0ms:
+codex
+The parser also misses the documented case and whitespace support, and it accepts empty input. I’ll fix those alongside seconds support and add regression tests for the documented rules.
+apply patch
+patch: completed
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-01-parse-duration-7wtwc5a7/duration.py
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-01-parse-duration-7wtwc5a7/tests/test_duration.py
+diff --git a/duration.py b/duration.py
+index 5875bc7bee7ae1e924c89263d1ef6aa54d9f9340..df4225c6f1c46c0e4cd87c9c149d4829bb5eb889
+--- a/duration.py
++++ b/duration.py
+@@ -11,8 +11,12 @@
+     - A bare number with no unit is not allowed.
+     - Empty or malformed input raises ValueError.
+     """
+-    match = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?", text)
+-    if not match:
++    match = re.fullmatch(
++        r"\s*(?:(\d+)h\s*)?(?:(\d+)m\s*)?(?:(\d+)s\s*)?",
++        text,
++        flags=re.IGNORECASE,
++    )
++    if not match or not any(match.groups()):
+         raise ValueError(f"bad duration: {text!r}")
+-    hours, minutes = match.groups()
+-    return int(hours or 0) * 3600 + int(minutes or 0) * 60
++    hours, minutes, seconds = match.groups()
++    return int(hours or 0) * 3600 + int(minutes or 0) * 60 + int(seconds or 0)
+diff --git a/tests/test_duration.py b/tests/test_duration.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..78cf4551109c8d94db6f1341597e234ade8b022c
+--- /dev/null
++++ b/tests/test_duration.py
+@@ -0,0 +1,55 @@
++import pytest
++
++from duration import parse_duration
++
++
++@pytest.mark.parametrize(
++    ("text", "expected"),
++    [
++        ("1h", 3600),
++        ("30m", 1800),
++        ("45s", 45),
++        ("1h10s", 3610),
++        ("2h5m10s", 7510),
++        ("2h 5m 10s", 7510),
++        ("1H30M5S", 5405),
++        (" \t2H\t5m\n10S\r\n", 7510),
++        (" 45s ", 45),
++        ("0h", 0),
++        ("0m", 0),
++        ("0s", 0),
++        ("0h 0m 0s", 0),
++    ],
++)
++def test_documented_duration_formats(text, expected):
++    assert parse_duration(text) == expected
++
++
++@pytest.mark.parametrize(
++    "text",
++    [
++        "",
++        " \t\n",
++        "90",
++        "1h30",
++        "1h2h",
++        "1m2m",
++        "1s2s",
++        "1h2H",
++        "1m2h",
++        "1s2m",
++        "1s2h",
++        "1h2s3m",
++        "-1s",
++        "+1s",
++        "1.5s",
++        "1d",
++        "1 h",
++        "h",
++        "junk1s",
++        "1sjunk",
++    ],
++)
++def test_invalid_duration_raises_value_error(text):
++    with pytest.raises(ValueError, match="bad duration"):
++        parse_duration(text)
+
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-01-parse-duration-7wtwc5a7
+ succeeded in 1432ms:
+....................................                                     [100%]
+36 passed in 0.02s
+
+exec
+/bin/zsh -lc 'git diff --check; git diff --stat; git status --short' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-01-parse-duration-7wtwc5a7
+ succeeded in 0ms:
+ duration.py | 12 ++++++++----
+ 1 file changed, 8 insertions(+), 4 deletions(-)
+ M duration.py
+?? tests/test_duration.py
+
+codex
+Fixed `parse_duration` to support seconds, case-insensitive units, and allowed whitespace, while rejecting empty or malformed input.
+
+Added regression tests for the documented rules. `python -m pytest -q`: **36 passed**.
+tokens used
+21,565

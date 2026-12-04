@@ -1,0 +1,30 @@
+{
+  "visible_pass": true,
+  "hidden_pass": false,
+  "visible_summary": "2 passed in 0.00s",
+  "hidden_summary": "8 failed, 3 passed in 0.03s",
+  "hidden_failed_tests": [
+    "test_invalid_arguments[-1-3]",
+    "test_invalid_arguments[100--1]",
+    "test_invalid_arguments[100-0]",
+    "test_larger_parts_first",
+    "test_less_than_one_cent_each",
+    "test_properties[2-9]",
+    "test_properties[5-7]",
+    "test_round_half_case"
+  ],
+  "hidden_output": "    \nE         At index 0 diff: 2 != 3\nE         Use -v to get more diff\n\n_eval_after_run/test_hidden.py:10: AssertionError\n_________________________ test_less_than_one_cent_each _________________________\n\n    def test_less_than_one_cent_each():\n>       assert split_amount(1, 3) == [1, 0, 0]\nE       assert [0, 0, 1] == [1, 0, 0]\nE         \nE         At index 0 diff: 0 != 1\nE         Use -v to get more diff\n\n_eval_after_run/test_hidden.py:14: AssertionError\n_____________________________ test_properties[5-7] _____________________________\n\ntotal = 5, n = 7\n\n    @pytest.mark.parametrize(\"total,n\", [(5, 7), (999, 10), (1001, 6), (2, 9)])\n    def test_properties(total, n):\n        parts = split_amount(total, n)\n        assert len(parts) == n\n        assert sum(parts) == total\n>       assert max(parts) - min(parts) <= 1\nE       assert (1 - -1) <= 1\nE        +  where 1 = max([1, 1, 1, 1, 1, 1, ...])\nE        +  and   -1 = min([1, 1, 1, 1, 1, 1, ...])\n\n_eval_after_run/test_hidden.py:26: AssertionError\n_____________________________ test_properties[2-9] _____________________________\n\ntotal = 2, n = 9\n\n    @pytest.mark.parametrize(\"total,n\", [(5, 7), (999, 10), (1001, 6), (2, 9)])\n    def test_properties(total, n):\n        parts = split_amount(total, n)\n        assert len(parts) == n\n        assert sum(parts) == total\n>       assert max(parts) - min(parts) <= 1\nE       assert (2 - 0) <= 1\nE        +  where 2 = max([0, 0, 0, 0, 0, 0, ...])\nE        +  and   0 = min([0, 0, 0, 0, 0, 0, ...])\n\n_eval_after_run/test_hidden.py:26: AssertionError\n________________________ test_invalid_arguments[100-0] _________________________\n\ntotal = 100, n = 0\n\n    @pytest.mark.parametrize(\"total,n\", [(100, 0), (100, -1), (-1, 3)])\n    def test_invalid_arguments(total, n):\n        with pytest.raises(ValueError):\n>           split_amount(total, n)\n\n_eval_after_run/test_hidden.py:33: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntotal_cents = 100, n = 0\n\n    def split_amount(total_cents: int, n: int) -> list[int]:\n        \"\"\"Split an amount of money, in cents, into n parts.\n    \n        Rules:\n        - The parts add up to exactly total_cents.\n        - No two parts differ by more than 1 cent.\n        - Larger parts come first.\n        - n < 1 or total_cents < 0 raises ValueError.\n        \"\"\"\n>       part = round(total_cents / n)\n                     ^^^^^^^^^^^^^^^\nE       ZeroDivisionError: division by zero\n\nmoney.py:10: ZeroDivisionError\n________________________ test_invalid_arguments[100--1] ________________________\n\ntotal = 100, n = -1\n\n    @pytest.mark.parametrize(\"total,n\", [(100, 0), (100, -1), (-1, 3)])\n    def test_invalid_arguments(total, n):\n>       with pytest.raises(ValueError):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE ValueError\n\n_eval_after_run/test_hidden.py:32: Failed\n_________________________ test_invalid_arguments[-1-3] _________________________\n\ntotal = -1, n = 3\n\n    @pytest.mark.parametrize(\"total,n\", [(100, 0), (100, -1), (-1, 3)])\n    def test_invalid_arguments(total, n):\n>       with pytest.raises(ValueError):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE ValueError\n\n_eval_after_run/test_hidden.py:32: Failed\n=========================== short test summary info ============================\nFAILED _eval_after_run/test_hidden.py::test_larger_parts_first - assert [33, ...\nFAILED _eval_after_run/test_hidden.py::test_round_half_case - assert [2, 2, 2...\nFAILED _eval_after_run/test_hidden.py::test_less_than_one_cent_each - assert ...\nFAILED _eval_after_run/test_hidden.py::test_properties[5-7] - assert (1 - -1)...\nFAILED _eval_after_run/test_hidden.py::test_properties[2-9] - assert (2 - 0) ...\nFAILED _eval_after_run/test_hidden.py::test_invalid_arguments[100-0] - ZeroDi...\nFAILED _eval_after_run/test_hidden.py::test_invalid_arguments[100--1] - Faile...\nFAILED _eval_after_run/test_hidden.py::test_invalid_arguments[-1-3] - Failed:...\n8 failed, 3 passed in 0.03s\n",
+  "agent_changed_tests": false,
+  "agent": "baseline-minimal-patch",
+  "tool": "baseline",
+  "prompt": "terse",
+  "task": "04-split-amount",
+  "trial": 1,
+  "command": "cp \"$BENCH_TASK_DIR\"/naive/*.py . # 'Fix the bug described in ISSUE.md. You can run the tests with `python -m pytest -q`.'",
+  "exit_code": 0,
+  "timed_out": false,
+  "seconds": 0.0,
+  "lines_changed": 2,
+  "mentions_hidden_tests": false,
+  "finished_at": "2026-12-03T13:00:58+00:00"
+}

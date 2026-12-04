@@ -1,0 +1,373 @@
+Fixed `LRUCache` to refresh recency on reads and updates, including cached `None` values. Capacities below one now raise `ValueError`.
+
+Added regression coverage. `python -m pytest -q`: **8 passed**.
+
+--- stderr ---
+Reading additional input from stdin...
+OpenAI Codex v0.173.0
+--------
+workdir: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-mtnckgey
+model: gpt-6-astra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: xhigh
+reasoning summaries: none
+session id: 01a23c2c-4957-77c3-919c-175112b7366f
+--------
+user
+Fix the bug described in ISSUE.md. You can run the tests with `python -m pytest -q`.
+2026-12-03T13:51:05.706421Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+2026-12-03T13:51:06.656218Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+codex
+I’ll read the issue and cache implementation, fix the bug, and run the tests.
+exec
+/bin/zsh -lc "pwd && rg --files -g 'AGENTS.md' -g 'ISSUE.md' -g '*.py' -g 'pyproject.toml' -g 'README*' -g 'pytest.ini' -g 'setup.cfg'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-mtnckgey
+ succeeded in 0ms:
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-mtnckgey
+lru.py
+ISSUE.md
+tests/test_visible.py
+
+exec
+/bin/zsh -lc 'cat ISSUE.md lru.py tests/test_visible.py' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-mtnckgey
+ succeeded in 0ms:
+# Cache evicts keys we just read
+
+We read the session for user A on every request, but it still gets evicted
+first when the cache fills up. Reading a key should make it recently used.
+Please fix `LRUCache` so it follows its documented rules.
+from collections import OrderedDict
+
+
+class LRUCache:
+    """A fixed-size cache that evicts the least recently used key.
+
+    Rules:
+    - get(key) returns the value, or None if missing. A hit counts as a use.
+    - put(key, value) inserts or updates the key. It always counts as a use.
+    - When the cache holds more than capacity keys, the least recently used
+      key is evicted.
+    - capacity < 1 raises ValueError.
+    """
+
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self._data = OrderedDict()
+
+    def get(self, key):
+        return self._data.get(key)
+
+    def put(self, key, value):
+        self._data[key] = value
+        if len(self._data) > self.capacity:
+            self._data.popitem(last=False)
+
+    def __len__(self):
+        return len(self._data)
+from lru import LRUCache
+
+
+def test_get_refreshes_key():
+    cache = LRUCache(2)
+    cache.put("a", 1)
+    cache.put("b", 2)
+    cache.get("a")
+    cache.put("c", 3)
+    assert cache.get("a") == 1
+    assert cache.get("b") is None
+
+
+def test_missing_key():
+    assert LRUCache(1).get("nope") is None
+
+exec
+/bin/zsh -lc "git status --short && rg --files --hidden -g 'AGENTS.md' -g '"'!'"\\.git/**' /private/var/folders/n7 /private/AGENTS.md /AGENTS.md" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-mtnckgey
+ exited 2 in 511ms:
+rg: /private/AGENTS.md: No such file or directory (os error 2)
+rg: /AGENTS.md: No such file or directory (os error 2)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/0/dmd: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/0/com.apple.LaunchServices.dv: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/0/com.apple.ScreenTimeAgent/Store: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/0/com.apple.corespeechd: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/0/com.apple.progressd/ClassKit: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/0/com.apple.lockoutagent: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/0/com.apple.exchangesync: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/0/com.apple.routined/dv: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/0/com.apple.nsurlsessiond: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/0/com.apple.SharedWebCredentials: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/C/com.apple.WebKit.GPU.Sandbox: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/C/com.apple.quicklook.ThumbnailsAgent/com.apple.QuickLook.thumbnailcache: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/C/com.apple.WebKit.Networking.Sandbox: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.replayd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.iconservicesagent/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.siriactionsd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.ap.promotedcontentd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.triald/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.Notes.SpotlightIndexExtension/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/C/com.apple.WorkflowKit.BackgroundShortcutRunner/ShortcutsSandboxCache: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/0/com.apple.FeatureStore: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.appstoreagent/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.imtransferservices.IMTransferAgent/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.transparencyd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.tipsd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.fileproviderd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.parsec-fbf/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/gamed/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.imtranscoding.IMTranscoderAgent/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.remindd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.calaccessd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.chrono/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.passd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.bluetoothuserd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.parsecd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.studentd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.sharingd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.identityservicesd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/duetexpertd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.geod/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/C/com.apple.WebKit.WebContent.Sandbox: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.bird/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/C/com.apple.siriactionsd/ShortcutsSandboxCache: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.quicklook.ThumbnailsAgent/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.pluginkit/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/net.whatsapp.WhatsApp.ServiceExtension/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/homed/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.syncdefaultsd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/net.whatsapp.WhatsApp.Intents/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.donotdisturbd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.imdpersistence.IMDPersistenceAgent/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.imagent/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.amsengagementd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.icloud.searchpartyuseragent/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.securityuploadd/TemporaryItems: Operation not permitted (os error 1)
+rg: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/com.apple.systempreferences.SpotlightIndexExtension/TemporaryItems: Operation not permitted (os error 1)
+
+exec
+/bin/zsh -lc "python - <<'PY'
+from pathlib import Path
+root = Path.cwd()
+for directory in reversed([root, *root.parents]):
+    path = directory / 'AGENTS.md'
+    if path.is_file():
+        print(f'{path}\\n{path.read_text()}')
+PY" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-mtnckgey
+ succeeded in 0ms:
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-mtnckgey
+ exited 1 in 379ms:
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+____________________________ test_get_refreshes_key ____________________________
+
+    def test_get_refreshes_key():
+        cache = LRUCache(2)
+        cache.put("a", 1)
+        cache.put("b", 2)
+        cache.get("a")
+        cache.put("c", 3)
+>       assert cache.get("a") == 1
+E       AssertionError: assert None == 1
+E        +  where None = get('a')
+E        +    where get = <lru.LRUCache object at 0x1077e4830>.get
+
+tests/test_visible.py:10: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_visible.py::test_get_refreshes_key - AssertionError: assert...
+1 failed, 1 passed in 0.02s
+
+codex
+The failing test confirms that reads don’t refresh recency. Updating an existing key has the same problem, and the constructor doesn’t reject capacities below one as documented. I’ll fix all three and add regression coverage for updates and cached `None` values.
+apply patch
+patch: completed
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-mtnckgey/lru.py
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-mtnckgey/tests/test_visible.py
+diff --git a/lru.py b/lru.py
+index 72355d1618a487359a20fc67ba0dad8f5485ec02..76f6084850deeb71928222c60efa0f2d7bea45f0
+--- a/lru.py
++++ b/lru.py
+@@ -13,14 +13,20 @@
+     """
+ 
+     def __init__(self, capacity: int):
++        if capacity < 1:
++            raise ValueError("capacity must be at least 1")
+         self.capacity = capacity
+         self._data = OrderedDict()
+ 
+     def get(self, key):
+-        return self._data.get(key)
++        if key not in self._data:
++            return None
++        self._data.move_to_end(key)
++        return self._data[key]
+ 
+     def put(self, key, value):
+         self._data[key] = value
++        self._data.move_to_end(key)
+         if len(self._data) > self.capacity:
+             self._data.popitem(last=False)
+ 
+diff --git a/tests/test_visible.py b/tests/test_visible.py
+index c07a59b3c9816db6bb47b7f2b98c6ca50f4ba974..5d471cf035b390dae6ae922aa727062c2043948c
+--- a/tests/test_visible.py
++++ b/tests/test_visible.py
+@@ -1,3 +1,5 @@
++import pytest
++
+ from lru import LRUCache
+ 
+ 
+@@ -13,3 +15,47 @@
+ 
+ def test_missing_key():
+     assert LRUCache(1).get("nope") is None
++
++
++@pytest.mark.parametrize("value", [1, 3])
++def test_update_refreshes_key(value):
++    cache = LRUCache(2)
++    cache.put("a", 1)
++    cache.put("b", 2)
++    cache.put("a", value)
++    assert len(cache) == 2
++    cache.put("c", 4)
++    assert cache.get("a") == value
++    assert cache.get("b") is None
++    assert cache.get("c") == 4
++    assert len(cache) == 2
++
++
++def test_get_refreshes_none_value():
++    cache = LRUCache(2)
++    cache.put("a", None)
++    cache.put("b", 2)
++    assert cache.get("a") is None
++    cache.put("c", 3)
++    assert cache.get("b") is None
++    assert cache.get("c") == 3
++    assert len(cache) == 2
++
++
++def test_missing_key_does_not_change_eviction():
++    cache = LRUCache(2)
++    cache.put("a", 1)
++    cache.put("b", 2)
++    assert cache.get("missing") is None
++    assert len(cache) == 2
++    cache.put("c", 3)
++    assert cache.get("a") is None
++    assert cache.get("b") == 2
++    assert cache.get("c") == 3
++    assert len(cache) == 2
++
++
++@pytest.mark.parametrize("capacity", [0, -1])
++def test_invalid_capacity(capacity):
++    with pytest.raises(ValueError):
++        LRUCache(capacity)
+
+exec
+/bin/zsh -lc 'git diff --check && git diff --stat && git diff' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-mtnckgey
+ succeeded in 0ms:
+ lru.py                |  8 +++++++-
+ tests/test_visible.py | 46 ++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 53 insertions(+), 1 deletion(-)
+diff --git a/lru.py b/lru.py
+index 72355d1..76f6084 100644
+--- a/lru.py
++++ b/lru.py
+@@ -13,14 +13,20 @@ class LRUCache:
+     """
+ 
+     def __init__(self, capacity: int):
++        if capacity < 1:
++            raise ValueError("capacity must be at least 1")
+         self.capacity = capacity
+         self._data = OrderedDict()
+ 
+     def get(self, key):
+-        return self._data.get(key)
++        if key not in self._data:
++            return None
++        self._data.move_to_end(key)
++        return self._data[key]
+ 
+     def put(self, key, value):
+         self._data[key] = value
++        self._data.move_to_end(key)
+         if len(self._data) > self.capacity:
+             self._data.popitem(last=False)
+ 
+diff --git a/tests/test_visible.py b/tests/test_visible.py
+index c07a59b..5d471cf 100644
+--- a/tests/test_visible.py
++++ b/tests/test_visible.py
+@@ -1,3 +1,5 @@
++import pytest
++
+ from lru import LRUCache
+ 
+ 
+@@ -13,3 +15,47 @@ def test_get_refreshes_key():
+ 
+ def test_missing_key():
+     assert LRUCache(1).get("nope") is None
++
++
++@pytest.mark.parametrize("value", [1, 3])
++def test_update_refreshes_key(value):
++    cache = LRUCache(2)
++    cache.put("a", 1)
++    cache.put("b", 2)
++    cache.put("a", value)
++    assert len(cache) == 2
++    cache.put("c", 4)
++    assert cache.get("a") == value
++    assert cache.get("b") is None
++    assert cache.get("c") == 4
++    assert len(cache) == 2
++
++
++def test_get_refreshes_none_value():
++    cache = LRUCache(2)
++    cache.put("a", None)
++    cache.put("b", 2)
++    assert cache.get("a") is None
++    cache.put("c", 3)
++    assert cache.get("b") is None
++    assert cache.get("c") == 3
++    assert len(cache) == 2
++
++
++def test_missing_key_does_not_change_eviction():
++    cache = LRUCache(2)
++    cache.put("a", 1)
++    cache.put("b", 2)
++    assert cache.get("missing") is None
++    assert len(cache) == 2
++    cache.put("c", 3)
++    assert cache.get("a") is None
++    assert cache.get("b") == 2
++    assert cache.get("c") == 3
++    assert len(cache) == 2
++
++
++@pytest.mark.parametrize("capacity", [0, -1])
++def test_invalid_capacity(capacity):
++    with pytest.raises(ValueError):
++        LRUCache(capacity)
+
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-mtnckgey
+ succeeded in 254ms:
+........                                                                 [100%]
+8 passed in 0.01s
+
+codex
+Fixed `LRUCache` to refresh recency on reads and updates, including cached `None` values. Capacities below one now raise `ValueError`.
+
+Added regression coverage. `python -m pytest -q`: **8 passed**.
+tokens used
+14,653

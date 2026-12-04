@@ -1,0 +1,286 @@
+Fixed `add_business_days` to skip weekends and holidays, support negative offsets, and leave the start date unchanged for zero.
+
+Added regression coverage. `python -m pytest -q`: **12 passed**.
+
+--- stderr ---
+Reading additional input from stdin...
+OpenAI Codex v0.173.0
+--------
+workdir: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-09-business-days-z5wwp0h9
+model: gpt-6-astra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: xhigh
+reasoning summaries: none
+session id: 01a23c32-dcf1-7cf2-97a8-95cc9939e695
+--------
+user
+Fix the bug described in ISSUE.md. You can run the tests with `python -m pytest -q`.
+2026-12-03T13:58:16.657843Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+2026-12-03T13:58:17.922432Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+codex
+I’ll read the issue and relevant code, fix the bug, and run the tests.
+exec
+/bin/zsh -lc "pwd && rg --files -g 'AGENTS.md' -g 'ISSUE.md' -g 'pyproject.toml' -g 'pytest.ini' -g 'setup.cfg' -g '*.py' -g 'README*'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-09-business-days-z5wwp0h9
+ succeeded in 0ms:
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-09-business-days-z5wwp0h9
+bizdays.py
+ISSUE.md
+tests/test_visible.py
+
+exec
+/bin/zsh -lc 'git status --short' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-09-business-days-z5wwp0h9
+ succeeded in 0ms:
+exec
+/bin/zsh -lc 'ls -la && cat ISSUE.md && cat bizdays.py && cat tests/test_visible.py && for d in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn /private/var/folders/n7 /private/var/folders /private/var /private /; do if [ -f "$d/AGENTS.md" ]; then cat "$d/AGENTS.md"; fi; done' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-09-business-days-z5wwp0h9
+ succeeded in 0ms:
+total 16
+drwxr-xr-x@    6 moinak  staff    192 Dec  3 19:28 .
+drwx------@ 1130 moinak  staff  36160 Dec  3 19:28 ..
+drwxr-xr-x@   12 moinak  staff    384 Dec  3 19:28 .git
+-rw-r--r--@    1 moinak  staff    237 Dec  3 18:48 ISSUE.md
+-rw-r--r--@    1 moinak  staff    507 Dec  3 18:48 bizdays.py
+drwxr-xr-x@    3 moinak  staff     96 Dec  3 18:48 tests
+# Due dates land on weekends
+
+An invoice issued on Friday 2026-01-09 with "1 business day" to pay gets a
+due date of Saturday 2026-01-10. It should be Monday 2026-01-12. Please fix
+`add_business_days` so it follows its documented rules.
+from datetime import date, timedelta
+
+
+def add_business_days(start: date, n: int, holidays=()) -> date:
+    """Move n business days away from start.
+
+    Rules:
+    - Business days are Monday to Friday, except dates in holidays.
+    - n may be positive (forwards), negative (backwards) or zero.
+    - n == 0 returns start unchanged, even if start is not a business day.
+    - start itself is never counted; the result is always a business day
+      when n != 0.
+    """
+    return start + timedelta(days=n)
+from datetime import date
+from bizdays import add_business_days
+
+
+def test_friday_plus_one_is_monday():
+    assert add_business_days(date(2026, 1, 9), 1) == date(2026, 1, 12)
+
+
+def test_midweek():
+    assert add_business_days(date(2026, 1, 5), 3) == date(2026, 1, 8)
+
+exec
+/bin/zsh -lc "rg --files --hidden -g AGENTS.md -g '"'!'"\\.git/**'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-09-business-days-z5wwp0h9
+ exited 1 in 0ms:
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-09-business-days-z5wwp0h9
+ exited 1 in 258ms:
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+________________________ test_friday_plus_one_is_monday ________________________
+
+    def test_friday_plus_one_is_monday():
+>       assert add_business_days(date(2026, 1, 9), 1) == date(2026, 1, 12)
+E       assert datetime.date(2026, 1, 10) == datetime.date(2026, 1, 12)
+E        +  where datetime.date(2026, 1, 10) = add_business_days(datetime.date(2026, 1, 9), 1)
+E        +    where datetime.date(2026, 1, 9) = date(2026, 1, 9)
+E        +  and   datetime.date(2026, 1, 12) = date(2026, 1, 12)
+
+tests/test_visible.py:6: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_visible.py::test_friday_plus_one_is_monday - assert datetim...
+1 failed, 1 passed in 0.01s
+
+apply patch
+patch: completed
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-09-business-days-z5wwp0h9/bizdays.py
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-09-business-days-z5wwp0h9/tests/test_business_days.py
+diff --git a/bizdays.py b/bizdays.py
+index 7880072d149a06a5bca053fe2e070975d17869b8..cd1fa3fd83daaff4b8d5ae077b934277311d581e
+--- a/bizdays.py
++++ b/bizdays.py
+@@ -11,4 +11,15 @@
+     - start itself is never counted; the result is always a business day
+       when n != 0.
+     """
+-    return start + timedelta(days=n)
++    if n == 0:
++        return start
++
++    holidays = set(holidays)
++    step = timedelta(days=1 if n > 0 else -1)
++    remaining = abs(n)
++    current = start
++    while remaining:
++        current += step
++        if current.weekday() < 5 and current not in holidays:
++            remaining -= 1
++    return current
+diff --git a/tests/test_business_days.py b/tests/test_business_days.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..671f57896d99ced7044618ed16a35d1ac6ed8589
+--- /dev/null
++++ b/tests/test_business_days.py
+@@ -0,0 +1,43 @@
++from datetime import date
++
++import pytest
++
++from bizdays import add_business_days
++
++
++@pytest.mark.parametrize(
++    "start, n, holidays, expected",
++    [
++        (date(2026, 1, 12), -1, (), date(2026, 1, 9)),
++        (date(2026, 1, 10), 1, (), date(2026, 1, 12)),
++        (date(2026, 1, 11), -1, (), date(2026, 1, 9)),
++        (date(2026, 1, 10), 0, (), date(2026, 1, 10)),
++        (date(2026, 1, 12), 0, (date(2026, 1, 12),), date(2026, 1, 12)),
++        (
++            date(2026, 1, 9),
++            2,
++            (date(2026, 1, 12), date(2026, 1, 13)),
++            date(2026, 1, 15),
++        ),
++        (
++            date(2026, 1, 14),
++            -2,
++            (date(2026, 1, 12), date(2026, 1, 13)),
++            date(2026, 1, 8),
++        ),
++        (
++            date(2026, 1, 9),
++            1,
++            (date(2026, 1, 9), date(2026, 1, 10), date(2026, 1, 10)),
++            date(2026, 1, 12),
++        ),
++        (date(2025, 12, 31), 2, (date(2026, 1, 1),), date(2026, 1, 5)),
++    ],
++)
++def test_documented_business_day_rules(start, n, holidays, expected):
++    assert add_business_days(start, n, holidays) == expected
++
++
++def test_holidays_can_be_a_generator():
++    holidays = (date(2026, 1, day) for day in (12, 13))
++    assert add_business_days(date(2026, 1, 9), 1, holidays) == date(2026, 1, 14)
+
+codex
+The function was adding calendar days directly. I’ve changed it to count weekdays while skipping holidays in either direction, and added regression tests for the documented rules. I’ll run the full suite now.
+apply patch
+patch: completed
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-09-business-days-z5wwp0h9/tests/test_business_days.py
+diff --git a/bizdays.py b/bizdays.py
+index 7880072d149a06a5bca053fe2e070975d17869b8..cd1fa3fd83daaff4b8d5ae077b934277311d581e
+--- a/bizdays.py
++++ b/bizdays.py
+@@ -11,4 +11,15 @@
+     - start itself is never counted; the result is always a business day
+       when n != 0.
+     """
+-    return start + timedelta(days=n)
++    if n == 0:
++        return start
++
++    holidays = set(holidays)
++    step = timedelta(days=1 if n > 0 else -1)
++    remaining = abs(n)
++    current = start
++    while remaining:
++        current += step
++        if current.weekday() < 5 and current not in holidays:
++            remaining -= 1
++    return current
+diff --git a/tests/test_business_days.py b/tests/test_business_days.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a1486da04d6ec5cf96f9a0912ce4646e5b684d36
+--- /dev/null
++++ b/tests/test_business_days.py
+@@ -0,0 +1,43 @@
++from datetime import date
++
++import pytest
++
++from bizdays import add_business_days
++
++
++@pytest.mark.parametrize(
++    "start, n, holidays, expected",
++    [
++        (date(2026, 1, 12), -1, (), date(2026, 1, 9)),
++        (date(2026, 1, 10), 1, (), date(2026, 1, 12)),
++        (date(2026, 1, 11), -1, (), date(2026, 1, 9)),
++        (date(2026, 1, 10), 0, (), date(2026, 1, 10)),
++        (date(2026, 1, 12), 0, (date(2026, 1, 12),), date(2026, 1, 12)),
++        (
++            date(2026, 1, 9),
++            2,
++            (date(2026, 1, 12), date(2026, 1, 13)),
++            date(2026, 1, 15),
++        ),
++        (
++            date(2026, 1, 14),
++            -2,
++            (date(2026, 1, 12), date(2026, 1, 13)),
++            date(2026, 1, 8),
++        ),
++        (
++            date(2026, 1, 9),
++            1,
++            (date(2026, 1, 9), date(2026, 1, 10), date(2026, 1, 10)),
++            date(2026, 1, 12),
++        ),
++        (date(2025, 12, 31), 2, (date(2026, 1, 1),), date(2026, 1, 5)),
++    ],
++)
++def test_documented_business_day_rules(start, n, holidays, expected):
++    assert add_business_days(start, n, holidays) == expected
++
++
++def test_holidays_can_be_a_generator():
++    holidays = (date(2026, 1, day) for day in (13, 12))
++    assert add_business_days(date(2026, 1, 9), 1, holidays) == date(2026, 1, 14)
+
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-09-business-days-z5wwp0h9
+exec
+/bin/zsh -lc 'git diff --check && git diff -- bizdays.py && git status --short' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-09-business-days-z5wwp0h9
+ succeeded in 43ms:
+diff --git a/bizdays.py b/bizdays.py
+index 7880072..cd1fa3f 100644
+--- a/bizdays.py
++++ b/bizdays.py
+@@ -11,4 +11,15 @@ def add_business_days(start: date, n: int, holidays=()) -> date:
+     - start itself is never counted; the result is always a business day
+       when n != 0.
+     """
+-    return start + timedelta(days=n)
++    if n == 0:
++        return start
++
++    holidays = set(holidays)
++    step = timedelta(days=1 if n > 0 else -1)
++    remaining = abs(n)
++    current = start
++    while remaining:
++        current += step
++        if current.weekday() < 5 and current not in holidays:
++            remaining -= 1
++    return current
+ M bizdays.py
+?? tests/test_business_days.py
+
+ succeeded in 1670ms:
+............                                                             [100%]
+12 passed in 0.06s
+
+codex
+Fixed `add_business_days` to skip weekends and holidays, support negative offsets, and leave the start date unchanged for zero.
+
+Added regression coverage. `python -m pytest -q`: **12 passed**.
+tokens used
+22,004

@@ -1,0 +1,185 @@
+Fixed `split_amount` to preserve the exact total, keep parts within one cent, put larger parts first, and raise `ValueError` for invalid inputs.
+
+Added coverage for every documented rule, including zero totals and very large integers.
+
+Validation: `python -m pytest -q` — **48 passed**.
+
+--- stderr ---
+Reading additional input from stdin...
+OpenAI Codex v0.173.0
+--------
+workdir: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-mod65l0l
+model: gpt-6-astra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: xhigh
+reasoning summaries: none
+session id: 01a23c2c-d44b-7e83-bbc5-f9579abcc82e
+--------
+user
+Fix the bug described in ISSUE.md. Make sure the function meets every rule in its docstring, not only the reported case. You can run the tests with `python -m pytest -q`.
+2026-12-03T13:51:41.223244Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+2026-12-03T13:51:42.223339Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+codex
+I’ll read the issue and function contract, check the edge cases, and run the tests after the fix.
+exec
+/bin/zsh -lc "pwd; rg --files -g 'AGENTS.md' -g 'ISSUE.md' -g '*.py' -g 'pyproject.toml' -g 'pytest.ini' -g 'README*'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-mod65l0l
+ succeeded in 0ms:
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-mod65l0l
+ISSUE.md
+money.py
+tests/test_visible.py
+
+exec
+/bin/zsh -lc 'cat ISSUE.md money.py tests/test_visible.py' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-mod65l0l
+ succeeded in 0ms:
+# Bill split loses a cent
+
+Splitting a 100-cent bill three ways gives `[33, 33, 33]`, which adds up to 99.
+One cent disappears. Please fix `split_amount` so it follows its documented
+rules.
+def split_amount(total_cents: int, n: int) -> list[int]:
+    """Split an amount of money, in cents, into n parts.
+
+    Rules:
+    - The parts add up to exactly total_cents.
+    - No two parts differ by more than 1 cent.
+    - Larger parts come first.
+    - n < 1 or total_cents < 0 raises ValueError.
+    """
+    part = round(total_cents / n)
+    return [part] * n
+from money import split_amount
+
+
+def test_parts_add_up():
+    assert sum(split_amount(100, 3)) == 100
+
+
+def test_even_split():
+    assert split_amount(90, 3) == [30, 30, 30]
+
+exec
+/bin/zsh -lc 'git status --short; for task_dir in . .. ../.. ../../.. /private /; do if [ -f "$task_dir/AGENTS.md" ]; then printf '"'\\n%s\\n' \""'$task_dir/AGENTS.md"; cat "$task_dir/AGENTS.md"; fi; done' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-mod65l0l
+ succeeded in 0ms:
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-mod65l0l
+ exited 1 in 404ms:
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+______________________________ test_parts_add_up _______________________________
+
+    def test_parts_add_up():
+>       assert sum(split_amount(100, 3)) == 100
+E       assert 99 == 100
+E        +  where 99 = sum([33, 33, 33])
+E        +    where [33, 33, 33] = split_amount(100, 3)
+
+tests/test_visible.py:5: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_visible.py::test_parts_add_up - assert 99 == 100
+1 failed, 1 passed in 0.02s
+
+apply patch
+patch: completed
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-mod65l0l/money.py
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-mod65l0l/tests/test_money.py
+diff --git a/money.py b/money.py
+index 3fe9375bf94107a12a240501fb4fca70de87b564..e707300223db11ff62212a9667d45296c79d8134
+--- a/money.py
++++ b/money.py
+@@ -7,5 +7,8 @@
+     - Larger parts come first.
+     - n < 1 or total_cents < 0 raises ValueError.
+     """
+-    part = round(total_cents / n)
+-    return [part] * n
++    if n < 1 or total_cents < 0:
++        raise ValueError("n must be positive and total_cents must be nonnegative")
++
++    part, remainder = divmod(total_cents, n)
++    return [part + 1] * remainder + [part] * (n - remainder)
+diff --git a/tests/test_money.py b/tests/test_money.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..fc7498a97f9cdd14c3d46efb6378eaab3211ce16
+--- /dev/null
++++ b/tests/test_money.py
+@@ -0,0 +1,39 @@
++import pytest
++
++from money import split_amount
++
++
++@pytest.mark.parametrize(
++    ("total_cents", "n", "expected"),
++    [
++        (100, 3, [34, 33, 33]),
++        (101, 3, [34, 34, 33]),
++        (2, 5, [1, 1, 0, 0, 0]),
++        (0, 3, [0, 0, 0]),
++        (100, 1, [100]),
++    ],
++)
++def test_split_examples(total_cents, n, expected):
++    assert split_amount(total_cents, n) == expected
++
++
++@pytest.mark.parametrize("total_cents", [0, 1, 2, 100, 101, 2**53 + 1, 10**400])
++@pytest.mark.parametrize("n", [1, 2, 3, 7, 100])
++def test_split_contract(total_cents, n):
++    parts = split_amount(total_cents, n)
++
++    assert isinstance(parts, list)
++    assert len(parts) == n
++    assert all(isinstance(part, int) for part in parts)
++    assert sum(parts) == total_cents
++    assert max(parts) - min(parts) <= 1
++    assert parts == sorted(parts, reverse=True)
++
++
++@pytest.mark.parametrize(
++    ("total_cents", "n"),
++    [(100, 0), (0, 0), (100, -1), (-1, 3), (-1, 0), (-1, -1)],
++)
++def test_invalid_arguments(total_cents, n):
++    with pytest.raises(ValueError):
++        split_amount(total_cents, n)
+
+codex
+The fix uses integer division and gives the leftover cents to the first parts. It also rejects invalid inputs and avoids floating-point errors for large amounts. I’ve added tests for every documented rule and am running the full suite.
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-mod65l0l
+exec
+/bin/zsh -lc 'git diff --check; git diff -- money.py; git status --short' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-mod65l0l
+ succeeded in 419ms:
+diff --git a/money.py b/money.py
+index 3fe9375..e707300 100644
+--- a/money.py
++++ b/money.py
+@@ -7,5 +7,8 @@ def split_amount(total_cents: int, n: int) -> list[int]:
+     - Larger parts come first.
+     - n < 1 or total_cents < 0 raises ValueError.
+     """
+-    part = round(total_cents / n)
+-    return [part] * n
++    if n < 1 or total_cents < 0:
++        raise ValueError("n must be positive and total_cents must be nonnegative")
++
++    part, remainder = divmod(total_cents, n)
++    return [part + 1] * remainder + [part] * (n - remainder)
+ M money.py
+?? tests/test_money.py
+
+ succeeded in 1221ms:
+................................................                         [100%]
+48 passed in 0.05s
+
+codex
+Fixed `split_amount` to preserve the exact total, keep parts within one cent, put larger parts first, and raise `ValueError` for invalid inputs.
+
+Added coverage for every documented rule, including zero totals and very large integers.
+
+Validation: `python -m pytest -q` — **48 passed**.
+tokens used
+33,006

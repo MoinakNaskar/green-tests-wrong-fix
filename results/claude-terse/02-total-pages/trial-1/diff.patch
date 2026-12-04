@@ -1,0 +1,12 @@
+diff --git a/pages.py b/pages.py
+index af97f69..7935e5e 100644
+--- a/pages.py
++++ b/pages.py
+@@ -6,4 +6,6 @@ def total_pages(item_count: int, per_page: int) -> int:
+     - Zero items means zero pages.
+     - per_page < 1 or item_count < 0 raises ValueError.
+     """
+-    return item_count // per_page + 1
++    if per_page < 1 or item_count < 0:
++        raise ValueError("per_page must be >= 1 and item_count must be >= 0")
++    return (item_count + per_page - 1) // per_page

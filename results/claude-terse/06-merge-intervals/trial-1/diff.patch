@@ -1,0 +1,17 @@
+diff --git a/intervals.py b/intervals.py
+index 8c7ac9e..1f903af 100644
+--- a/intervals.py
++++ b/intervals.py
+@@ -8,9 +8,9 @@ def merge_intervals(intervals: list[list[int]]) -> list[list[int]]:
+     - The input list, and the pairs in it, are not modified.
+     """
+     result = []
+-    for start, end in intervals:
+-        if result and start < result[-1][1]:
+-            result[-1][1] = end
++    for start, end in sorted(intervals):
++        if result and start <= result[-1][1]:
++            result[-1][1] = max(result[-1][1], end)
+         else:
+             result.append([start, end])
+     return result

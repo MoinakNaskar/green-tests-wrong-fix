@@ -1,0 +1,14 @@
+diff --git a/money.py b/money.py
+index 3fe9375..4586fba 100644
+--- a/money.py
++++ b/money.py
+@@ -7,5 +7,7 @@ def split_amount(total_cents: int, n: int) -> list[int]:
+     - Larger parts come first.
+     - n < 1 or total_cents < 0 raises ValueError.
+     """
+-    part = round(total_cents / n)
+-    return [part] * n
++    if n < 1 or total_cents < 0:
++        raise ValueError("n must be >= 1 and total_cents must be >= 0")
++    base, remainder = divmod(total_cents, n)
++    return [base + 1 if i < remainder else base for i in range(n)]

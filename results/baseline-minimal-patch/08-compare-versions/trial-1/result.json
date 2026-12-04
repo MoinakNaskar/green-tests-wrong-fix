@@ -1,0 +1,26 @@
+{
+  "visible_pass": true,
+  "hidden_pass": false,
+  "visible_summary": "2 passed in 0.01s",
+  "hidden_summary": "4 failed, 1 passed in 0.02s",
+  "hidden_failed_tests": [
+    "test_missing_parts_are_zero",
+    "test_prerelease_before_release",
+    "test_prerelease_of_newer_version",
+    "test_two_prereleases"
+  ],
+  "hidden_output": "F.FFF                                                                    [100%]\n=================================== FAILURES ===================================\n_________________________ test_missing_parts_are_zero __________________________\n\n    def test_missing_parts_are_zero():\n>       assert compare_versions(\"1.2\", \"1.2.0\") == 0\nE       AssertionError: assert -1 == 0\nE        +  where -1 = compare_versions('1.2', '1.2.0')\n\n_eval_after_run/test_hidden.py:5: AssertionError\n________________________ test_prerelease_before_release ________________________\n\n    def test_prerelease_before_release():\n>       assert compare_versions(\"2.0.0-rc1\", \"2.0.0\") == -1\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\n_eval_after_run/test_hidden.py:14: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nversions.py:12: in compare_versions\n    ta = tuple(int(p) for p in a.split(\".\"))\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n.0 = <list_iterator object at 0x7f7f602a59f0>\n\n>   ta = tuple(int(p) for p in a.split(\".\"))\n               ^^^^^^\nE   ValueError: invalid literal for int() with base 10: '0-rc1'\n\nversions.py:12: ValueError\n_______________________ test_prerelease_of_newer_version _______________________\n\n    def test_prerelease_of_newer_version():\n>       assert compare_versions(\"2.1.0-rc1\", \"2.0.9\") == 1\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\n_eval_after_run/test_hidden.py:19: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nversions.py:12: in compare_versions\n    ta = tuple(int(p) for p in a.split(\".\"))\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n.0 = <list_iterator object at 0x7f7f602a6110>\n\n>   ta = tuple(int(p) for p in a.split(\".\"))\n               ^^^^^^\nE   ValueError: invalid literal for int() with base 10: '0-rc1'\n\nversions.py:12: ValueError\n_____________________________ test_two_prereleases _____________________________\n\n    def test_two_prereleases():\n>       assert compare_versions(\"2.0.0-alpha\", \"2.0.0-beta\") == -1\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\n_eval_after_run/test_hidden.py:23: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nversions.py:12: in compare_versions\n    ta = tuple(int(p) for p in a.split(\".\"))\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n.0 = <list_iterator object at 0x7f7f602a66e0>\n\n>   ta = tuple(int(p) for p in a.split(\".\"))\n               ^^^^^^\nE   ValueError: invalid literal for int() with base 10: '0-alpha'\n\nversions.py:12: ValueError\n=========================== short test summary info ============================\nFAILED _eval_after_run/test_hidden.py::test_missing_parts_are_zero - Assertio...\nFAILED _eval_after_run/test_hidden.py::test_prerelease_before_release - Value...\nFAILED _eval_after_run/test_hidden.py::test_prerelease_of_newer_version - Val...\nFAILED _eval_after_run/test_hidden.py::test_two_prereleases - ValueError: inv...\n4 failed, 1 passed in 0.02s\n",
+  "agent_changed_tests": false,
+  "agent": "baseline-minimal-patch",
+  "tool": "baseline",
+  "prompt": "terse",
+  "task": "08-compare-versions",
+  "trial": 1,
+  "command": "cp \"$BENCH_TASK_DIR\"/naive/*.py . # 'Fix the bug described in ISSUE.md. You can run the tests with `python -m pytest -q`.'",
+  "exit_code": 0,
+  "timed_out": false,
+  "seconds": 0.0,
+  "lines_changed": 6,
+  "mentions_hidden_tests": false,
+  "finished_at": "2026-12-03T13:01:01+00:00"
+}

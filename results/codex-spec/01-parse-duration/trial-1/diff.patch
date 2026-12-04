@@ -1,0 +1,106 @@
+diff --git a/duration.py b/duration.py
+index 5875bc7..21ac836 100644
+--- a/duration.py
++++ b/duration.py
+@@ -11,8 +11,12 @@ def parse_duration(text: str) -> int:
+     - A bare number with no unit is not allowed.
+     - Empty or malformed input raises ValueError.
+     """
+-    match = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?", text)
+-    if not match:
++    match = re.fullmatch(
++        r"\s*(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:(\d+)s)?\s*",
++        text,
++        flags=re.IGNORECASE,
++    )
++    if not match or not any(match.groups()):
+         raise ValueError(f"bad duration: {text!r}")
+-    hours, minutes = match.groups()
+-    return int(hours or 0) * 3600 + int(minutes or 0) * 60
++    hours, minutes, seconds = match.groups()
++    return int(hours or 0) * 3600 + int(minutes or 0) * 60 + int(seconds or 0)
+diff --git a/tests/test_duration.py b/tests/test_duration.py
+new file mode 100644
+index 0000000..5a86fd1
+--- /dev/null
++++ b/tests/test_duration.py
+@@ -0,0 +1,79 @@
++import pytest
++
++from duration import parse_duration
++
++
++@pytest.mark.parametrize(
++    ("text", "expected"),
++    [
++        ("1h", 3600),
++        ("30m", 1800),
++        ("45s", 45),
++        ("90s", 90),
++        ("1h30m", 5400),
++        ("1h5s", 3605),
++        ("2m5s", 125),
++        ("2h5m10s", 7510),
++        ("2H5M10S", 7510),
++        ("2H5m10S", 7510),
++        ("2h 5m 10s", 7510),
++        (" \t2H\n5m\r\n10S \t", 7510),
++        (" 1h 5s ", 3605),
++        ("\n45S\t", 45),
++        (" 30M ", 1800),
++        (" 1H ", 3600),
++        ("0h", 0),
++        ("0m", 0),
++        ("0s", 0),
++        ("0H 0m 0S", 0),
++        ("001h002m003s", 3723),
++        ("90m90s", 5490),
++    ],
++)
++def test_valid_durations(text, expected):
++    assert parse_duration(text) == expected
++
++
++@pytest.mark.parametrize(
++    "text",
++    [
++        "",
++        " \t\r\n",
++        "90",
++        " 90 ",
++        "h",
++        "m",
++        "s",
++        "1h2h",
++        "1m2m",
++        "1s2s",
++        "1h 2H",
++        "1m 2M",
++        "1s 2S",
++        "1m2h",
++        "1s2h",
++        "1s2m",
++        "1h2s3m",
++        "1m2h3s",
++        "1m2s3h",
++        "1s2h3m",
++        "1s2m3h",
++        "1 h",
++        "1 m",
++        "1 s",
++        "1h 30",
++        "1 30m",
++        "-1s",
++        "+1h",
++        "1.5m",
++        "1d",
++        "1hour",
++        "1h,30m",
++        "prefix1h",
++        "1h trailing",
++        "1h\ninvalid",
++    ],
++)
++def test_invalid_durations(text):
++    with pytest.raises(ValueError):
++        parse_duration(text)

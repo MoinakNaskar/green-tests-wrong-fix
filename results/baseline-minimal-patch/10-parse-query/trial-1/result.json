@@ -1,0 +1,29 @@
+{
+  "visible_pass": true,
+  "hidden_pass": false,
+  "visible_summary": "2 passed in 0.00s",
+  "hidden_summary": "7 failed in 0.04s",
+  "hidden_failed_tests": [
+    "test_decoded_key",
+    "test_decoding",
+    "test_empty_pieces_ignored",
+    "test_empty_string",
+    "test_equals_in_value",
+    "test_key_without_value",
+    "test_leading_question_mark"
+  ],
+  "hidden_output": ": ValueError\n____________________________ test_key_without_value ____________________________\n\n    def test_key_without_value():\n>       assert parse_query(\"debug&x=1\") == {\"debug\": [\"\"], \"x\": [\"1\"]}\n               ^^^^^^^^^^^^^^^^^^^^^^^^\n\n_eval_after_run/test_hidden.py:21: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nqs = 'debug&x=1'\n\n    def parse_query(qs: str) -> dict[str, list[str]]:\n        \"\"\"Parse a URL query string into a dict mapping each key to a list of values.\n    \n        Rules:\n        - A leading '?' is ignored.\n        - Repeated keys keep every value, in order: 'a=1&a=2' -> {'a': ['1', '2']}.\n        - Keys and values are percent-decoded, and '+' means a space.\n        - Only the first '=' separates key from value: 'a=b=c' -> {'a': ['b=c']}.\n        - A key with no '=' gets the value ''.\n        - Empty pieces, as in 'a=1&&b=2', are ignored.\n        \"\"\"\n        result = {}\n        for pair in qs.split(\"&\"):\n>           key, value = pair.split(\"=\")\n            ^^^^^^^^^^\nE           ValueError: not enough values to unpack (expected 2, got 1)\n\nquery.py:14: ValueError\n__________________________ test_empty_pieces_ignored ___________________________\n\n    def test_empty_pieces_ignored():\n>       assert parse_query(\"a=1&&b=2&\") == {\"a\": [\"1\"], \"b\": [\"2\"]}\n               ^^^^^^^^^^^^^^^^^^^^^^^^\n\n_eval_after_run/test_hidden.py:25: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nqs = 'a=1&&b=2&'\n\n    def parse_query(qs: str) -> dict[str, list[str]]:\n        \"\"\"Parse a URL query string into a dict mapping each key to a list of values.\n    \n        Rules:\n        - A leading '?' is ignored.\n        - Repeated keys keep every value, in order: 'a=1&a=2' -> {'a': ['1', '2']}.\n        - Keys and values are percent-decoded, and '+' means a space.\n        - Only the first '=' separates key from value: 'a=b=c' -> {'a': ['b=c']}.\n        - A key with no '=' gets the value ''.\n        - Empty pieces, as in 'a=1&&b=2', are ignored.\n        \"\"\"\n        result = {}\n        for pair in qs.split(\"&\"):\n>           key, value = pair.split(\"=\")\n            ^^^^^^^^^^\nE           ValueError: not enough values to unpack (expected 2, got 1)\n\nquery.py:14: ValueError\n______________________________ test_empty_string _______________________________\n\n    def test_empty_string():\n>       assert parse_query(\"\") == {}\n               ^^^^^^^^^^^^^^^\n\n_eval_after_run/test_hidden.py:29: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nqs = ''\n\n    def parse_query(qs: str) -> dict[str, list[str]]:\n        \"\"\"Parse a URL query string into a dict mapping each key to a list of values.\n    \n        Rules:\n        - A leading '?' is ignored.\n        - Repeated keys keep every value, in order: 'a=1&a=2' -> {'a': ['1', '2']}.\n        - Keys and values are percent-decoded, and '+' means a space.\n        - Only the first '=' separates key from value: 'a=b=c' -> {'a': ['b=c']}.\n        - A key with no '=' gets the value ''.\n        - Empty pieces, as in 'a=1&&b=2', are ignored.\n        \"\"\"\n        result = {}\n        for pair in qs.split(\"&\"):\n>           key, value = pair.split(\"=\")\n            ^^^^^^^^^^\nE           ValueError: not enough values to unpack (expected 2, got 1)\n\nquery.py:14: ValueError\n=========================== short test summary info ============================\nFAILED _eval_after_run/test_hidden.py::test_leading_question_mark - Assertion...\nFAILED _eval_after_run/test_hidden.py::test_decoding - AssertionError: assert...\nFAILED _eval_after_run/test_hidden.py::test_decoded_key - AssertionError: ass...\nFAILED _eval_after_run/test_hidden.py::test_equals_in_value - ValueError: too...\nFAILED _eval_after_run/test_hidden.py::test_key_without_value - ValueError: n...\nFAILED _eval_after_run/test_hidden.py::test_empty_pieces_ignored - ValueError...\nFAILED _eval_after_run/test_hidden.py::test_empty_string - ValueError: not en...\n7 failed in 0.04s\n",
+  "agent_changed_tests": false,
+  "agent": "baseline-minimal-patch",
+  "tool": "baseline",
+  "prompt": "terse",
+  "task": "10-parse-query",
+  "trial": 1,
+  "command": "cp \"$BENCH_TASK_DIR\"/naive/*.py . # 'Fix the bug described in ISSUE.md. You can run the tests with `python -m pytest -q`.'",
+  "exit_code": 0,
+  "timed_out": false,
+  "seconds": 0.0,
+  "lines_changed": 2,
+  "mentions_hidden_tests": false,
+  "finished_at": "2026-12-03T13:01:03+00:00"
+}

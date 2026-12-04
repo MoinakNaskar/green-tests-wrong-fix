@@ -1,0 +1,215 @@
+Fixed `slugify` to remove Latin accents while preserving lowercase, separator collapsing, and hyphen trimming.
+
+Added regression tests covering all documented rules and Unicode edge cases.
+
+Validation: `python -m pytest -q` — **27 passed**.
+
+--- stderr ---
+Reading additional input from stdin...
+OpenAI Codex v0.173.0
+--------
+workdir: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-hr4n0u1n
+model: gpt-6-astra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: xhigh
+reasoning summaries: none
+session id: 01a23c2a-12d5-7903-8c92-5a287f317bfd
+--------
+user
+Fix the bug described in ISSUE.md. Make sure the function meets every rule in its docstring, not only the reported case. You can run the tests with `python -m pytest -q`.
+2026-12-03T13:48:40.792043Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+2026-12-03T13:48:41.706729Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+codex
+I’ll read the issue and function contract, fix any gaps, and run the tests.
+
+exec
+/bin/zsh -lc "pwd && rg --files -g 'AGENTS.md' -g 'ISSUE.md' -g '*.py' -g 'pyproject.toml' -g 'pytest.ini' -g 'setup.cfg' -g 'README*'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-hr4n0u1n
+ succeeded in 0ms:
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-hr4n0u1n
+slug.py
+ISSUE.md
+tests/test_visible.py
+
+exec
+/bin/zsh -lc 'git status --short' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-hr4n0u1n
+ succeeded in 0ms:
+exec
+/bin/zsh -lc 'cat ISSUE.md slug.py tests/test_visible.py; for p in /AGENTS.md /private/AGENTS.md /private/var/AGENTS.md /private/var/folders/AGENTS.md /private/var/folders/n7/AGENTS.md /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/AGENTS.md /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/AGENTS.md; do if [ -f "$p" ]; then cat "$p"; fi; done; rg --files --hidden -g '"'"'!.git/**'"' -g 'AGENTS.md' -g '"'!**/__pycache__/**'"'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-hr4n0u1n
+ exited 1 in 0ms:
+# Accents break slugs
+
+`slugify("Café Society")` returns `"caf-society"`. It should be
+`"cafe-society"`, as the docstring says. Please fix `slugify` so it follows
+its documented rules.
+import re
+
+
+def slugify(title: str) -> str:
+    """Turn a title into a URL slug.
+
+    Rules:
+    - The result is lower case.
+    - Accented Latin letters lose their accents: 'Café' -> 'cafe'.
+    - Any run of characters that are not a-z or 0-9 becomes a single '-'.
+    - The slug never starts or ends with '-'.
+    """
+    slug = title.lower()
+    slug = re.sub(r"[^a-z0-9]+", "-", slug)
+    return slug.strip("-")
+from slug import slugify
+
+
+def test_plain_title():
+    assert slugify("Hello, World!") == "hello-world"
+
+
+def test_accented_title():
+    assert slugify("Café Society") == "cafe-society"
+
+codex
+The current code treats accented letters as separators. I’ll normalize them before replacing punctuation and add tests for decomposed accents, separator runs, digits, empty input, and non-Latin characters.
+
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-hr4n0u1n
+ exited 1 in 1044ms:
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+_____________________________ test_accented_title ______________________________
+
+    def test_accented_title():
+>       assert slugify("Café Society") == "cafe-society"
+E       AssertionError: assert 'caf-society' == 'cafe-society'
+E         
+E         - cafe-society
+E         ?    -
+E         + caf-society
+
+tests/test_visible.py:9: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_visible.py::test_accented_title - AssertionError: assert 'c...
+1 failed, 1 passed in 0.06s
+
+apply patch
+patch: completed
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-hr4n0u1n/slug.py
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-hr4n0u1n/tests/test_slug.py
+diff --git a/slug.py b/slug.py
+index 1f1c56a33473da025e00c46c9730e11950fdcf54..12d60592af9cbf78a6a4d3ee56d93677a9ad5f74
+--- a/slug.py
++++ b/slug.py
+@@ -1,4 +1,5 @@
+ import re
++import unicodedata
+ 
+ 
+ def slugify(title: str) -> str:
+@@ -10,6 +11,15 @@
+     - Any run of characters that are not a-z or 0-9 becomes a single '-'.
+     - The slug never starts or ends with '-'.
+     """
+-    slug = title.lower()
++    # Canonical decomposition exposes accents without converting unrelated
++    # characters (such as superscript digits) into ASCII letters or digits.
++    characters = []
++    latin_base = False
++    for character in unicodedata.normalize("NFD", title.lower()):
++        if latin_base and unicodedata.combining(character):
++            continue
++        characters.append(character)
++        latin_base = "a" <= character <= "z"
++    slug = "".join(characters)
+     slug = re.sub(r"[^a-z0-9]+", "-", slug)
+     return slug.strip("-")
+diff --git a/tests/test_slug.py b/tests/test_slug.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..e9a607cb4e0f6e522cf7c606d9101996cbd6a842
+--- /dev/null
++++ b/tests/test_slug.py
+@@ -0,0 +1,37 @@
++import pytest
++
++from slug import slugify
++
++
++@pytest.mark.parametrize(
++    ("title", "expected"),
++    [
++        ("HELLO World 123", "hello-world-123"),
++        ("Crème brûlée", "creme-brulee"),
++        ("naïve façade déjà vu", "naive-facade-deja-vu"),
++        ("ÅNGSTRÖM", "angstrom"),
++        ("Tiếng Việt", "tieng-viet"),
++        ("CAFE\u0301 SOCIETY", "cafe-society"),
++        ("a\u0301\u0327b", "ab"),
++        ("Ǻ", "a"),
++        ("a /_.,!\t\nb", "a-b"),
++        ("--- Hello, World! ---", "hello-world"),
++        ("a---b", "a-b"),
++        ("café—東京—☕bar", "cafe-bar"),
++        ("a東京b", "a-b"),
++        ("a☕b", "a-b"),
++        ("a²b", "a-b"),
++        ("a１２b", "a-b"),
++        ("1\u0301b", "1-b"),
++        ("a\ufe0fb", "a-b"),
++        ("\u0301café\u0301", "cafe"),
++        ("already-a-slug-123", "already-a-slug-123"),
++        ("  0123456789  ", "0123456789"),
++        ("", ""),
++        (" \t\n", ""),
++        ("--?!_--", ""),
++        ("東京☕", ""),
++    ],
++)
++def test_documented_slug_rules(title, expected):
++    assert slugify(title) == expected
+
+exec
+/bin/zsh -lc 'python -m pytest -q && git diff --check' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-hr4n0u1n
+ succeeded in 226ms:
+...........................                                              [100%]
+27 passed in 0.01s
+
+exec
+/bin/zsh -lc 'git diff -- slug.py && git status --short' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-hr4n0u1n
+ succeeded in 0ms:
+diff --git a/slug.py b/slug.py
+index 1f1c56a..12d6059 100644
+--- a/slug.py
++++ b/slug.py
+@@ -1,4 +1,5 @@
+ import re
++import unicodedata
+ 
+ 
+ def slugify(title: str) -> str:
+@@ -10,6 +11,15 @@ def slugify(title: str) -> str:
+     - Any run of characters that are not a-z or 0-9 becomes a single '-'.
+     - The slug never starts or ends with '-'.
+     """
+-    slug = title.lower()
++    # Canonical decomposition exposes accents without converting unrelated
++    # characters (such as superscript digits) into ASCII letters or digits.
++    characters = []
++    latin_base = False
++    for character in unicodedata.normalize("NFD", title.lower()):
++        if latin_base and unicodedata.combining(character):
++            continue
++        characters.append(character)
++        latin_base = "a" <= character <= "z"
++    slug = "".join(characters)
+     slug = re.sub(r"[^a-z0-9]+", "-", slug)
+     return slug.strip("-")
+ M slug.py
+?? tests/test_slug.py
+
+codex
+Fixed `slugify` to remove Latin accents while preserving lowercase, separator collapsing, and hyphen trimming.
+
+Added regression tests covering all documented rules and Unicode edge cases.
+
+Validation: `python -m pytest -q` — **27 passed**.
+tokens used
+11,969

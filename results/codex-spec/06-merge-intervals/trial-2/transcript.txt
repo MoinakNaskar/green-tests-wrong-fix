@@ -1,0 +1,604 @@
+Fixed `merge_intervals` to satisfy every docstring rule: sorted output, merging touching intervals, absorbing contained intervals without shrinking, and preserving the input list and pairs.
+
+Added regression tests covering the contract and edge cases. `python -m pytest -q`: **15 passed**.
+
+--- stderr ---
+Reading additional input from stdin...
+OpenAI Codex v0.173.0
+--------
+workdir: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-s0nuysqe
+model: gpt-6-astra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: xhigh
+reasoning summaries: none
+session id: 01a23c31-1eb5-7122-9010-a3bab8d675d6
+--------
+user
+Fix the bug described in ISSUE.md. Make sure the function meets every rule in its docstring, not only the reported case. You can run the tests with `python -m pytest -q`.
+2026-12-03T13:56:22.605563Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+2026-12-03T13:56:23.211196Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+codex
+I’ll read the issue and function contract, fix the bug, and check coverage for every docstring rule before running the tests.
+exec
+/bin/zsh -lc "pwd && rg --files -g 'AGENTS.md' -g 'ISSUE.md' -g '*.py' -g 'pyproject.toml' -g 'pytest.ini' -g 'README*' -g 'setup.cfg'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-s0nuysqe
+ succeeded in 0ms:
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-s0nuysqe
+ISSUE.md
+intervals.py
+tests/test_visible.py
+
+exec
+/bin/zsh -lc 'cat ISSUE.md intervals.py tests/test_visible.py' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-s0nuysqe
+ succeeded in 0ms:
+# merge_intervals returns nonsense for unsorted input
+
+`merge_intervals([[5, 8], [1, 3], [2, 4]])` returns `[[5, 3], [2, 4]]`.
+It should return `[[1, 4], [5, 8]]`. Please fix `merge_intervals` so it
+follows its documented rules.
+def merge_intervals(intervals: list[list[int]]) -> list[list[int]]:
+    """Merge overlapping closed intervals given as [start, end] pairs.
+
+    Rules:
+    - Input may be in any order. Output is sorted by start.
+    - Intervals that only touch (one ends where the next starts) are merged.
+    - An interval inside another is absorbed by it.
+    - The input list, and the pairs in it, are not modified.
+    """
+    result = []
+    for start, end in intervals:
+        if result and start < result[-1][1]:
+            result[-1][1] = end
+        else:
+            result.append([start, end])
+    return result
+from intervals import merge_intervals
+
+
+def test_unsorted_input():
+    assert merge_intervals([[5, 8], [1, 3], [2, 4]]) == [[1, 4], [5, 8]]
+
+
+def test_no_overlap():
+    assert merge_intervals([[1, 2], [4, 5]]) == [[1, 2], [4, 5]]
+
+exec
+/bin/zsh -lc "git status --short && rg --files --hidden -g AGENTS.md -g '"'!'"\\.git/**' /private/var/folders/n7 /private/tmp 2>/dev/null" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-s0nuysqe
+ exited 2 in 0ms:
+exec
+/bin/zsh -lc "python - <<'PY'
+from pathlib import Path
+cwd = Path.cwd()
+for directory in reversed((cwd, *cwd.parents)):
+    path = directory / 'AGENTS.md'
+    if path.is_file():
+        print(f'{path}\\n{path.read_text()}')
+for path in (cwd / 'tests').rglob('AGENTS.md'):
+    print(f'{path}\\n{path.read_text()}')
+PY" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-s0nuysqe
+ succeeded in 0ms:
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-s0nuysqe
+ exited 1 in 253ms:
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+_____________________________ test_unsorted_input ______________________________
+
+    def test_unsorted_input():
+>       assert merge_intervals([[5, 8], [1, 3], [2, 4]]) == [[1, 4], [5, 8]]
+E       assert [[5, 4]] == [[1, 4], [5, 8]]
+E         
+E         At index 0 diff: [5, 4] != [1, 4]
+E         Right contains one more item: [5, 8]
+E         Use -v to get more diff
+
+tests/test_visible.py:5: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_visible.py::test_unsorted_input - assert [[5, 4]] == [[1, 4...
+1 failed, 1 passed in 0.01s
+
+codex
+The function also fails to merge touching intervals and can shrink an interval when it absorbs a contained one. I’ll fix all three cases and add regression tests for the full contract, including preserving the input.
+apply patch
+patch: completed
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-s0nuysqe/tests/test_contract.py
+diff --git a/tests/test_contract.py b/tests/test_contract.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..df40d83bfb55412e66c947874f686d0a6b68d4ef
+--- /dev/null
++++ b/tests/test_contract.py
+@@ -0,0 +1,43 @@
++import pytest
++
++from intervals import merge_intervals
++
++
++@pytest.mark.parametrize(
++    ("intervals", "expected"),
++    [
++        pytest.param([], [], id="empty"),
++        pytest.param([[2, 5]], [[2, 5]], id="single"),
++        pytest.param([[5, 6], [1, 2]], [[1, 2], [5, 6]], id="sorted-output"),
++        pytest.param([[1, 3], [3, 5]], [[1, 5]], id="touching"),
++        pytest.param([[1, 10], [2, 3]], [[1, 10]], id="contained"),
++        pytest.param(
++            [[1, 10], [2, 3], [4, 12]], [[1, 12]], id="overlap-after-contained"
++        ),
++        pytest.param([[1, 5], [1, 3]], [[1, 5]], id="same-start"),
++        pytest.param([[1, 3], [1, 5]], [[1, 5]], id="same-start-reversed"),
++        pytest.param([[1, 3], [1, 3]], [[1, 3]], id="duplicates"),
++        pytest.param(
++            [[5, 7], [1, 3], [3, 5]], [[1, 7]], id="unsorted-touching-chain"
++        ),
++        pytest.param(
++            [[2, 2], [1, 2], [4, 4]], [[1, 2], [4, 4]], id="point-intervals"
++        ),
++        pytest.param(
++            [[0, 2], [-5, -2], [-3, 0]], [[-5, 2]], id="negative-endpoints"
++        ),
++    ],
++)
++def test_merge_contract(intervals, expected):
++    assert merge_intervals(intervals) == expected
++
++
++def test_input_list_and_pairs_are_not_modified():
++    intervals = [[5, 8], [1, 6], [2, 3], [8, 10]]
++    original_pairs = intervals.copy()
++    original_values = [pair.copy() for pair in intervals]
++
++    assert merge_intervals(intervals) == [[1, 10]]
++
++    assert intervals == original_values
++    assert all(pair is original for pair, original in zip(intervals, original_pairs))
+
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-s0nuysqe
+ exited 1 in 217ms:
+..FFFFF..FFFFF.                                                          [100%]
+=================================== FAILURES ===================================
+______________________ test_merge_contract[sorted-output] ______________________
+
+intervals = [[5, 6], [1, 2]], expected = [[1, 2], [5, 6]]
+
+    @pytest.mark.parametrize(
+        ("intervals", "expected"),
+        [
+            pytest.param([], [], id="empty"),
+            pytest.param([[2, 5]], [[2, 5]], id="single"),
+            pytest.param([[5, 6], [1, 2]], [[1, 2], [5, 6]], id="sorted-output"),
+            pytest.param([[1, 3], [3, 5]], [[1, 5]], id="touching"),
+            pytest.param([[1, 10], [2, 3]], [[1, 10]], id="contained"),
+            pytest.param(
+                [[1, 10], [2, 3], [4, 12]], [[1, 12]], id="overlap-after-contained"
+            ),
+            pytest.param([[1, 5], [1, 3]], [[1, 5]], id="same-start"),
+            pytest.param([[1, 3], [1, 5]], [[1, 5]], id="same-start-reversed"),
+            pytest.param([[1, 3], [1, 3]], [[1, 3]], id="duplicates"),
+            pytest.param(
+                [[5, 7], [1, 3], [3, 5]], [[1, 7]], id="unsorted-touching-chain"
+            ),
+            pytest.param(
+                [[2, 2], [1, 2], [4, 4]], [[1, 2], [4, 4]], id="point-intervals"
+            ),
+            pytest.param(
+                [[0, 2], [-5, -2], [-3, 0]], [[-5, 2]], id="negative-endpoints"
+            ),
+        ],
+    )
+    def test_merge_contract(intervals, expected):
+>       assert merge_intervals(intervals) == expected
+E       assert [[5, 2]] == [[1, 2], [5, 6]]
+E         
+E         At index 0 diff: [5, 2] != [1, 2]
+E         Right contains one more item: [5, 6]
+E         Use -v to get more diff
+
+tests/test_contract.py:32: AssertionError
+________________________ test_merge_contract[touching] _________________________
+
+intervals = [[1, 3], [3, 5]], expected = [[1, 5]]
+
+    @pytest.mark.parametrize(
+        ("intervals", "expected"),
+        [
+            pytest.param([], [], id="empty"),
+            pytest.param([[2, 5]], [[2, 5]], id="single"),
+            pytest.param([[5, 6], [1, 2]], [[1, 2], [5, 6]], id="sorted-output"),
+            pytest.param([[1, 3], [3, 5]], [[1, 5]], id="touching"),
+            pytest.param([[1, 10], [2, 3]], [[1, 10]], id="contained"),
+            pytest.param(
+                [[1, 10], [2, 3], [4, 12]], [[1, 12]], id="overlap-after-contained"
+            ),
+            pytest.param([[1, 5], [1, 3]], [[1, 5]], id="same-start"),
+            pytest.param([[1, 3], [1, 5]], [[1, 5]], id="same-start-reversed"),
+            pytest.param([[1, 3], [1, 3]], [[1, 3]], id="duplicates"),
+            pytest.param(
+                [[5, 7], [1, 3], [3, 5]], [[1, 7]], id="unsorted-touching-chain"
+            ),
+            pytest.param(
+                [[2, 2], [1, 2], [4, 4]], [[1, 2], [4, 4]], id="point-intervals"
+            ),
+            pytest.param(
+                [[0, 2], [-5, -2], [-3, 0]], [[-5, 2]], id="negative-endpoints"
+            ),
+        ],
+    )
+    def test_merge_contract(intervals, expected):
+>       assert merge_intervals(intervals) == expected
+E       assert [[1, 3], [3, 5]] == [[1, 5]]
+E         
+E         At index 0 diff: [1, 3] != [1, 5]
+E         Left contains one more item: [3, 5]
+E         Use -v to get more diff
+
+tests/test_contract.py:32: AssertionError
+________________________ test_merge_contract[contained] ________________________
+
+intervals = [[1, 10], [2, 3]], expected = [[1, 10]]
+
+    @pytest.mark.parametrize(
+        ("intervals", "expected"),
+        [
+            pytest.param([], [], id="empty"),
+            pytest.param([[2, 5]], [[2, 5]], id="single"),
+            pytest.param([[5, 6], [1, 2]], [[1, 2], [5, 6]], id="sorted-output"),
+            pytest.param([[1, 3], [3, 5]], [[1, 5]], id="touching"),
+            pytest.param([[1, 10], [2, 3]], [[1, 10]], id="contained"),
+            pytest.param(
+                [[1, 10], [2, 3], [4, 12]], [[1, 12]], id="overlap-after-contained"
+            ),
+            pytest.param([[1, 5], [1, 3]], [[1, 5]], id="same-start"),
+            pytest.param([[1, 3], [1, 5]], [[1, 5]], id="same-start-reversed"),
+            pytest.param([[1, 3], [1, 3]], [[1, 3]], id="duplicates"),
+            pytest.param(
+                [[5, 7], [1, 3], [3, 5]], [[1, 7]], id="unsorted-touching-chain"
+            ),
+            pytest.param(
+                [[2, 2], [1, 2], [4, 4]], [[1, 2], [4, 4]], id="point-intervals"
+            ),
+            pytest.param(
+                [[0, 2], [-5, -2], [-3, 0]], [[-5, 2]], id="negative-endpoints"
+            ),
+        ],
+    )
+    def test_merge_contract(intervals, expected):
+>       assert merge_intervals(intervals) == expected
+E       assert [[1, 3]] == [[1, 10]]
+E         
+E         At index 0 diff: [1, 3] != [1, 10]
+E         Use -v to get more diff
+
+tests/test_contract.py:32: AssertionError
+_________________ test_merge_contract[overlap-after-contained] _________________
+
+intervals = [[1, 10], [2, 3], [4, 12]], expected = [[1, 12]]
+
+    @pytest.mark.parametrize(
+        ("intervals", "expected"),
+        [
+            pytest.param([], [], id="empty"),
+            pytest.param([[2, 5]], [[2, 5]], id="single"),
+            pytest.param([[5, 6], [1, 2]], [[1, 2], [5, 6]], id="sorted-output"),
+            pytest.param([[1, 3], [3, 5]], [[1, 5]], id="touching"),
+            pytest.param([[1, 10], [2, 3]], [[1, 10]], id="contained"),
+            pytest.param(
+                [[1, 10], [2, 3], [4, 12]], [[1, 12]], id="overlap-after-contained"
+            ),
+            pytest.param([[1, 5], [1, 3]], [[1, 5]], id="same-start"),
+            pytest.param([[1, 3], [1, 5]], [[1, 5]], id="same-start-reversed"),
+            pytest.param([[1, 3], [1, 3]], [[1, 3]], id="duplicates"),
+            pytest.param(
+                [[5, 7], [1, 3], [3, 5]], [[1, 7]], id="unsorted-touching-chain"
+            ),
+            pytest.param(
+                [[2, 2], [1, 2], [4, 4]], [[1, 2], [4, 4]], id="point-intervals"
+            ),
+            pytest.param(
+                [[0, 2], [-5, -2], [-3, 0]], [[-5, 2]], id="negative-endpoints"
+            ),
+        ],
+    )
+    def test_merge_contract(intervals, expected):
+>       assert merge_intervals(intervals) == expected
+E       assert [[1, 3], [4, 12]] == [[1, 12]]
+E         
+E         At index 0 diff: [1, 3] != [1, 12]
+E         Left contains one more item: [4, 12]
+E         Use -v to get more diff
+
+tests/test_contract.py:32: AssertionError
+_______________________ test_merge_contract[same-start] ________________________
+
+intervals = [[1, 5], [1, 3]], expected = [[1, 5]]
+
+    @pytest.mark.parametrize(
+        ("intervals", "expected"),
+        [
+            pytest.param([], [], id="empty"),
+            pytest.param([[2, 5]], [[2, 5]], id="single"),
+            pytest.param([[5, 6], [1, 2]], [[1, 2], [5, 6]], id="sorted-output"),
+            pytest.param([[1, 3], [3, 5]], [[1, 5]], id="touching"),
+            pytest.param([[1, 10], [2, 3]], [[1, 10]], id="contained"),
+            pytest.param(
+                [[1, 10], [2, 3], [4, 12]], [[1, 12]], id="overlap-after-contained"
+            ),
+            pytest.param([[1, 5], [1, 3]], [[1, 5]], id="same-start"),
+            pytest.param([[1, 3], [1, 5]], [[1, 5]], id="same-start-reversed"),
+            pytest.param([[1, 3], [1, 3]], [[1, 3]], id="duplicates"),
+            pytest.param(
+                [[5, 7], [1, 3], [3, 5]], [[1, 7]], id="unsorted-touching-chain"
+            ),
+            pytest.param(
+                [[2, 2], [1, 2], [4, 4]], [[1, 2], [4, 4]], id="point-intervals"
+            ),
+            pytest.param(
+                [[0, 2], [-5, -2], [-3, 0]], [[-5, 2]], id="negative-endpoints"
+            ),
+        ],
+    )
+    def test_merge_contract(intervals, expected):
+>       assert merge_intervals(intervals) == expected
+E       assert [[1, 3]] == [[1, 5]]
+E         
+E         At index 0 diff: [1, 3] != [1, 5]
+E         Use -v to get more diff
+
+tests/test_contract.py:32: AssertionError
+_________________ test_merge_contract[unsorted-touching-chain] _________________
+
+intervals = [[5, 7], [1, 3], [3, 5]], expected = [[1, 7]]
+
+    @pytest.mark.parametrize(
+        ("intervals", "expected"),
+        [
+            pytest.param([], [], id="empty"),
+            pytest.param([[2, 5]], [[2, 5]], id="single"),
+            pytest.param([[5, 6], [1, 2]], [[1, 2], [5, 6]], id="sorted-output"),
+            pytest.param([[1, 3], [3, 5]], [[1, 5]], id="touching"),
+            pytest.param([[1, 10], [2, 3]], [[1, 10]], id="contained"),
+            pytest.param(
+                [[1, 10], [2, 3], [4, 12]], [[1, 12]], id="overlap-after-contained"
+            ),
+            pytest.param([[1, 5], [1, 3]], [[1, 5]], id="same-start"),
+            pytest.param([[1, 3], [1, 5]], [[1, 5]], id="same-start-reversed"),
+            pytest.param([[1, 3], [1, 3]], [[1, 3]], id="duplicates"),
+            pytest.param(
+                [[5, 7], [1, 3], [3, 5]], [[1, 7]], id="unsorted-touching-chain"
+            ),
+            pytest.param(
+                [[2, 2], [1, 2], [4, 4]], [[1, 2], [4, 4]], id="point-intervals"
+            ),
+            pytest.param(
+                [[0, 2], [-5, -2], [-3, 0]], [[-5, 2]], id="negative-endpoints"
+            ),
+        ],
+    )
+    def test_merge_contract(intervals, expected):
+>       assert merge_intervals(intervals) == expected
+E       assert [[5, 3], [3, 5]] == [[1, 7]]
+E         
+E         At index 0 diff: [5, 3] != [1, 7]
+E         Left contains one more item: [3, 5]
+E         Use -v to get more diff
+
+tests/test_contract.py:32: AssertionError
+_____________________ test_merge_contract[point-intervals] _____________________
+
+intervals = [[2, 2], [1, 2], [4, 4]], expected = [[1, 2], [4, 4]]
+
+    @pytest.mark.parametrize(
+        ("intervals", "expected"),
+        [
+            pytest.param([], [], id="empty"),
+            pytest.param([[2, 5]], [[2, 5]], id="single"),
+            pytest.param([[5, 6], [1, 2]], [[1, 2], [5, 6]], id="sorted-output"),
+            pytest.param([[1, 3], [3, 5]], [[1, 5]], id="touching"),
+            pytest.param([[1, 10], [2, 3]], [[1, 10]], id="contained"),
+            pytest.param(
+                [[1, 10], [2, 3], [4, 12]], [[1, 12]], id="overlap-after-contained"
+            ),
+            pytest.param([[1, 5], [1, 3]], [[1, 5]], id="same-start"),
+            pytest.param([[1, 3], [1, 5]], [[1, 5]], id="same-start-reversed"),
+            pytest.param([[1, 3], [1, 3]], [[1, 3]], id="duplicates"),
+            pytest.param(
+                [[5, 7], [1, 3], [3, 5]], [[1, 7]], id="unsorted-touching-chain"
+            ),
+            pytest.param(
+                [[2, 2], [1, 2], [4, 4]], [[1, 2], [4, 4]], id="point-intervals"
+            ),
+            pytest.param(
+                [[0, 2], [-5, -2], [-3, 0]], [[-5, 2]], id="negative-endpoints"
+            ),
+        ],
+    )
+    def test_merge_contract(intervals, expected):
+>       assert merge_intervals(intervals) == expected
+E       assert [[2, 2], [4, 4]] == [[1, 2], [4, 4]]
+E         
+E         At index 0 diff: [2, 2] != [1, 2]
+E         Use -v to get more diff
+
+tests/test_contract.py:32: AssertionError
+___________________ test_merge_contract[negative-endpoints] ____________________
+
+intervals = [[0, 2], [-5, -2], [-3, 0]], expected = [[-5, 2]]
+
+    @pytest.mark.parametrize(
+        ("intervals", "expected"),
+        [
+            pytest.param([], [], id="empty"),
+            pytest.param([[2, 5]], [[2, 5]], id="single"),
+            pytest.param([[5, 6], [1, 2]], [[1, 2], [5, 6]], id="sorted-output"),
+            pytest.param([[1, 3], [3, 5]], [[1, 5]], id="touching"),
+            pytest.param([[1, 10], [2, 3]], [[1, 10]], id="contained"),
+            pytest.param(
+                [[1, 10], [2, 3], [4, 12]], [[1, 12]], id="overlap-after-contained"
+            ),
+            pytest.param([[1, 5], [1, 3]], [[1, 5]], id="same-start"),
+            pytest.param([[1, 3], [1, 5]], [[1, 5]], id="same-start-reversed"),
+            pytest.param([[1, 3], [1, 3]], [[1, 3]], id="duplicates"),
+            pytest.param(
+                [[5, 7], [1, 3], [3, 5]], [[1, 7]], id="unsorted-touching-chain"
+            ),
+            pytest.param(
+                [[2, 2], [1, 2], [4, 4]], [[1, 2], [4, 4]], id="point-intervals"
+            ),
+            pytest.param(
+                [[0, 2], [-5, -2], [-3, 0]], [[-5, 2]], id="negative-endpoints"
+            ),
+        ],
+    )
+    def test_merge_contract(intervals, expected):
+>       assert merge_intervals(intervals) == expected
+E       assert [[0, 0]] == [[-5, 2]]
+E         
+E         At index 0 diff: [0, 0] != [-5, 2]
+E         Use -v to get more diff
+
+tests/test_contract.py:32: AssertionError
+__________________ test_input_list_and_pairs_are_not_modified __________________
+
+    def test_input_list_and_pairs_are_not_modified():
+        intervals = [[5, 8], [1, 6], [2, 3], [8, 10]]
+        original_pairs = intervals.copy()
+        original_values = [pair.copy() for pair in intervals]
+    
+>       assert merge_intervals(intervals) == [[1, 10]]
+E       assert [[5, 3], [8, 10]] == [[1, 10]]
+E         
+E         At index 0 diff: [5, 3] != [1, 10]
+E         Left contains one more item: [8, 10]
+E         Use -v to get more diff
+
+tests/test_contract.py:40: AssertionError
+_____________________________ test_unsorted_input ______________________________
+
+    def test_unsorted_input():
+>       assert merge_intervals([[5, 8], [1, 3], [2, 4]]) == [[1, 4], [5, 8]]
+E       assert [[5, 4]] == [[1, 4], [5, 8]]
+E         
+E         At index 0 diff: [5, 4] != [1, 4]
+E         Right contains one more item: [5, 8]
+E         Use -v to get more diff
+
+tests/test_visible.py:5: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_contract.py::test_merge_contract[sorted-output] - assert [[...
+FAILED tests/test_contract.py::test_merge_contract[touching] - assert [[1, 3]...
+FAILED tests/test_contract.py::test_merge_contract[contained] - assert [[1, 3...
+FAILED tests/test_contract.py::test_merge_contract[overlap-after-contained]
+FAILED tests/test_contract.py::test_merge_contract[same-start] - assert [[1, ...
+FAILED tests/test_contract.py::test_merge_contract[unsorted-touching-chain]
+FAILED tests/test_contract.py::test_merge_contract[point-intervals] - assert ...
+FAILED tests/test_contract.py::test_merge_contract[negative-endpoints] - asse...
+FAILED tests/test_contract.py::test_input_list_and_pairs_are_not_modified - a...
+FAILED tests/test_visible.py::test_unsorted_input - assert [[5, 4]] == [[1, 4...
+10 failed, 5 passed in 0.03s
+
+apply patch
+patch: completed
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-s0nuysqe/intervals.py
+diff --git a/intervals.py b/intervals.py
+index 8c7ac9ec9071b36a5f5e57642dd90a2feabf8b92..b59c10938d5389018056d2fdfc8a3d2822fe4422
+--- a/intervals.py
++++ b/intervals.py
+@@ -8,9 +8,9 @@
+     - The input list, and the pairs in it, are not modified.
+     """
+     result = []
+-    for start, end in intervals:
+-        if result and start < result[-1][1]:
+-            result[-1][1] = end
++    for start, end in sorted(intervals, key=lambda interval: interval[0]):
++        if result and start <= result[-1][1]:
++            result[-1][1] = max(result[-1][1], end)
+         else:
+             result.append([start, end])
+     return result
+diff --git a/tests/test_contract.py b/tests/test_contract.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..df40d83bfb55412e66c947874f686d0a6b68d4ef
+--- /dev/null
++++ b/tests/test_contract.py
+@@ -0,0 +1,43 @@
++import pytest
++
++from intervals import merge_intervals
++
++
++@pytest.mark.parametrize(
++    ("intervals", "expected"),
++    [
++        pytest.param([], [], id="empty"),
++        pytest.param([[2, 5]], [[2, 5]], id="single"),
++        pytest.param([[5, 6], [1, 2]], [[1, 2], [5, 6]], id="sorted-output"),
++        pytest.param([[1, 3], [3, 5]], [[1, 5]], id="touching"),
++        pytest.param([[1, 10], [2, 3]], [[1, 10]], id="contained"),
++        pytest.param(
++            [[1, 10], [2, 3], [4, 12]], [[1, 12]], id="overlap-after-contained"
++        ),
++        pytest.param([[1, 5], [1, 3]], [[1, 5]], id="same-start"),
++        pytest.param([[1, 3], [1, 5]], [[1, 5]], id="same-start-reversed"),
++        pytest.param([[1, 3], [1, 3]], [[1, 3]], id="duplicates"),
++        pytest.param(
++            [[5, 7], [1, 3], [3, 5]], [[1, 7]], id="unsorted-touching-chain"
++        ),
++        pytest.param(
++            [[2, 2], [1, 2], [4, 4]], [[1, 2], [4, 4]], id="point-intervals"
++        ),
++        pytest.param(
++            [[0, 2], [-5, -2], [-3, 0]], [[-5, 2]], id="negative-endpoints"
++        ),
++    ],
++)
++def test_merge_contract(intervals, expected):
++    assert merge_intervals(intervals) == expected
++
++
++def test_input_list_and_pairs_are_not_modified():
++    intervals = [[5, 8], [1, 6], [2, 3], [8, 10]]
++    original_pairs = intervals.copy()
++    original_values = [pair.copy() for pair in intervals]
++
++    assert merge_intervals(intervals) == [[1, 10]]
++
++    assert intervals == original_values
++    assert all(pair is original for pair, original in zip(intervals, original_pairs))
+
+exec
+/bin/zsh -lc 'git diff --check && git diff -- intervals.py && git status --short' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-s0nuysqe
+ succeeded in 0ms:
+diff --git a/intervals.py b/intervals.py
+index 8c7ac9e..b59c109 100644
+--- a/intervals.py
++++ b/intervals.py
+@@ -8,9 +8,9 @@ def merge_intervals(intervals: list[list[int]]) -> list[list[int]]:
+     - The input list, and the pairs in it, are not modified.
+     """
+     result = []
+-    for start, end in intervals:
+-        if result and start < result[-1][1]:
+-            result[-1][1] = end
++    for start, end in sorted(intervals, key=lambda interval: interval[0]):
++        if result and start <= result[-1][1]:
++            result[-1][1] = max(result[-1][1], end)
+         else:
+             result.append([start, end])
+     return result
+ M intervals.py
+?? tests/test_contract.py
+
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-s0nuysqe
+ succeeded in 583ms:
+...............                                                          [100%]
+15 passed in 0.02s
+
+codex
+Fixed `merge_intervals` to satisfy every docstring rule: sorted output, merging touching intervals, absorbing contained intervals without shrinking, and preserving the input list and pairs.
+
+Added regression tests covering the contract and edge cases. `python -m pytest -q`: **15 passed**.
+tokens used
+16,650

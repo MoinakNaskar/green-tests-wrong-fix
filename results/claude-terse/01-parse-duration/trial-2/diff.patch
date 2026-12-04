@@ -1,0 +1,21 @@
+diff --git a/duration.py b/duration.py
+index 5875bc7..049a336 100644
+--- a/duration.py
++++ b/duration.py
+@@ -11,8 +11,12 @@ def parse_duration(text: str) -> int:
+     - A bare number with no unit is not allowed.
+     - Empty or malformed input raises ValueError.
+     """
+-    match = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?", text)
+-    if not match:
++    match = re.fullmatch(
++        r"\s*(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:(\d+)s)?\s*",
++        text,
++        re.IGNORECASE,
++    )
++    if not match or not any(match.groups()):
+         raise ValueError(f"bad duration: {text!r}")
+-    hours, minutes = match.groups()
+-    return int(hours or 0) * 3600 + int(minutes or 0) * 60
++    hours, minutes, seconds = match.groups()
++    return int(hours or 0) * 3600 + int(minutes or 0) * 60 + int(seconds or 0)

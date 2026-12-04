@@ -1,0 +1,21 @@
+diff --git a/bizdays.py b/bizdays.py
+index 7880072..e84f774 100644
+--- a/bizdays.py
++++ b/bizdays.py
+@@ -11,4 +11,15 @@ def add_business_days(start: date, n: int, holidays=()) -> date:
+     - start itself is never counted; the result is always a business day
+       when n != 0.
+     """
+-    return start + timedelta(days=n)
++    if n == 0:
++        return start
++
++    holidays = set(holidays)
++    step = 1 if n > 0 else -1
++    remaining = abs(n)
++    current = start
++    while remaining > 0:
++        current += timedelta(days=step)
++        if current.weekday() < 5 and current not in holidays:
++            remaining -= 1
++    return current

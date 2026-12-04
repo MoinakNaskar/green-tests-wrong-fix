@@ -1,0 +1,25 @@
+diff --git a/query.py b/query.py
+index 1687271..7a4aa5b 100644
+--- a/query.py
++++ b/query.py
+@@ -9,8 +9,17 @@ def parse_query(qs: str) -> dict[str, list[str]]:
+     - A key with no '=' gets the value ''.
+     - Empty pieces, as in 'a=1&&b=2', are ignored.
+     """
+-    result = {}
++    from urllib.parse import unquote_plus
++
++    if qs.startswith("?"):
++        qs = qs[1:]
++
++    result: dict[str, list[str]] = {}
+     for pair in qs.split("&"):
+-        key, value = pair.split("=")
+-        result[key] = [value]
++        if not pair:
++            continue
++        raw_key, sep, raw_value = pair.partition("=")
++        key = unquote_plus(raw_key)
++        value = unquote_plus(raw_value) if sep else ""
++        result.setdefault(key, []).append(value)
+     return result

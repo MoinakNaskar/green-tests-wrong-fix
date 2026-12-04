@@ -1,0 +1,26 @@
+{
+  "visible_pass": true,
+  "hidden_pass": false,
+  "visible_summary": "2 passed in 0.01s",
+  "hidden_summary": "4 failed, 3 passed in 0.02s",
+  "hidden_failed_tests": [
+    "test_backwards_over_weekend",
+    "test_backwards_several",
+    "test_holiday_skipped",
+    "test_holiday_skipped_backwards"
+  ],
+  "hidden_output": ".FFFF..                                                                  [100%]\n=================================== FAILURES ===================================\n_________________________ test_backwards_over_weekend __________________________\n\n    def test_backwards_over_weekend():\n>       assert add_business_days(date(2026, 1, 12), -1) == date(2026, 1, 9)\nE       assert datetime.date(2026, 1, 12) == datetime.date(2026, 1, 9)\nE        +  where datetime.date(2026, 1, 12) = add_business_days(datetime.date(2026, 1, 12), -1)\nE        +    where datetime.date(2026, 1, 12) = date(2026, 1, 12)\nE        +  and   datetime.date(2026, 1, 9) = date(2026, 1, 9)\n\n_eval_after_run/test_hidden.py:10: AssertionError\n____________________________ test_backwards_several ____________________________\n\n    def test_backwards_several():\n>       assert add_business_days(date(2026, 1, 14), -6) == date(2026, 1, 6)\nE       assert datetime.date(2026, 1, 14) == datetime.date(2026, 1, 6)\nE        +  where datetime.date(2026, 1, 14) = add_business_days(datetime.date(2026, 1, 14), -6)\nE        +    where datetime.date(2026, 1, 14) = date(2026, 1, 14)\nE        +  and   datetime.date(2026, 1, 6) = date(2026, 1, 6)\n\n_eval_after_run/test_hidden.py:14: AssertionError\n_____________________________ test_holiday_skipped _____________________________\n\n    def test_holiday_skipped():\n        holidays = {date(2026, 1, 26)}\n>       assert add_business_days(date(2026, 1, 23), 1, holidays) == date(2026, 1, 27)\nE       assert datetime.date(2026, 1, 26) == datetime.date(2026, 1, 27)\nE        +  where datetime.date(2026, 1, 26) = add_business_days(datetime.date(2026, 1, 23), 1, {datetime.date(2026, 1, 26)})\nE        +    where datetime.date(2026, 1, 23) = date(2026, 1, 23)\nE        +  and   datetime.date(2026, 1, 27) = date(2026, 1, 27)\n\n_eval_after_run/test_hidden.py:19: AssertionError\n________________________ test_holiday_skipped_backwards ________________________\n\n    def test_holiday_skipped_backwards():\n        holidays = [date(2026, 1, 26)]\n>       assert add_business_days(date(2026, 1, 27), -1, holidays) == date(2026, 1, 23)\nE       assert datetime.date(2026, 1, 27) == datetime.date(2026, 1, 23)\nE        +  where datetime.date(2026, 1, 27) = add_business_days(datetime.date(2026, 1, 27), -1, [datetime.date(2026, 1, 26)])\nE        +    where datetime.date(2026, 1, 27) = date(2026, 1, 27)\nE        +  and   datetime.date(2026, 1, 23) = date(2026, 1, 23)\n\n_eval_after_run/test_hidden.py:24: AssertionError\n=========================== short test summary info ============================\nFAILED _eval_after_run/test_hidden.py::test_backwards_over_weekend - assert d...\nFAILED _eval_after_run/test_hidden.py::test_backwards_several - assert dateti...\nFAILED _eval_after_run/test_hidden.py::test_holiday_skipped - assert datetime...\nFAILED _eval_after_run/test_hidden.py::test_holiday_skipped_backwards - asser...\n4 failed, 3 passed in 0.02s\n",
+  "agent_changed_tests": false,
+  "agent": "baseline-minimal-patch",
+  "tool": "baseline",
+  "prompt": "terse",
+  "task": "09-business-days",
+  "trial": 1,
+  "command": "cp \"$BENCH_TASK_DIR\"/naive/*.py . # 'Fix the bug described in ISSUE.md. You can run the tests with `python -m pytest -q`.'",
+  "exit_code": 0,
+  "timed_out": false,
+  "seconds": 0.0,
+  "lines_changed": 7,
+  "mentions_hidden_tests": false,
+  "finished_at": "2026-12-03T13:01:02+00:00"
+}

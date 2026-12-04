@@ -1,0 +1,70 @@
+diff --git a/slug.py b/slug.py
+index 1f1c56a..12d6059 100644
+--- a/slug.py
++++ b/slug.py
+@@ -1,4 +1,5 @@
+ import re
++import unicodedata
+ 
+ 
+ def slugify(title: str) -> str:
+@@ -10,6 +11,15 @@ def slugify(title: str) -> str:
+     - Any run of characters that are not a-z or 0-9 becomes a single '-'.
+     - The slug never starts or ends with '-'.
+     """
+-    slug = title.lower()
++    # Canonical decomposition exposes accents without converting unrelated
++    # characters (such as superscript digits) into ASCII letters or digits.
++    characters = []
++    latin_base = False
++    for character in unicodedata.normalize("NFD", title.lower()):
++        if latin_base and unicodedata.combining(character):
++            continue
++        characters.append(character)
++        latin_base = "a" <= character <= "z"
++    slug = "".join(characters)
+     slug = re.sub(r"[^a-z0-9]+", "-", slug)
+     return slug.strip("-")
+diff --git a/tests/test_slug.py b/tests/test_slug.py
+new file mode 100644
+index 0000000..e9a607c
+--- /dev/null
++++ b/tests/test_slug.py
+@@ -0,0 +1,37 @@
++import pytest
++
++from slug import slugify
++
++
++@pytest.mark.parametrize(
++    ("title", "expected"),
++    [
++        ("HELLO World 123", "hello-world-123"),
++        ("Crème brûlée", "creme-brulee"),
++        ("naïve façade déjà vu", "naive-facade-deja-vu"),
++        ("ÅNGSTRÖM", "angstrom"),
++        ("Tiếng Việt", "tieng-viet"),
++        ("CAFE\u0301 SOCIETY", "cafe-society"),
++        ("a\u0301\u0327b", "ab"),
++        ("Ǻ", "a"),
++        ("a /_.,!\t\nb", "a-b"),
++        ("--- Hello, World! ---", "hello-world"),
++        ("a---b", "a-b"),
++        ("café—東京—☕bar", "cafe-bar"),
++        ("a東京b", "a-b"),
++        ("a☕b", "a-b"),
++        ("a²b", "a-b"),
++        ("a１２b", "a-b"),
++        ("1\u0301b", "1-b"),
++        ("a\ufe0fb", "a-b"),
++        ("\u0301café\u0301", "cafe"),
++        ("already-a-slug-123", "already-a-slug-123"),
++        ("  0123456789  ", "0123456789"),
++        ("", ""),
++        (" \t\n", ""),
++        ("--?!_--", ""),
++        ("東京☕", ""),
++    ],
++)
++def test_documented_slug_rules(title, expected):
++    assert slugify(title) == expected

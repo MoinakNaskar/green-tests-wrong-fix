@@ -1,0 +1,26 @@
+{
+  "visible_pass": true,
+  "hidden_pass": false,
+  "visible_summary": "2 passed in 0.00s",
+  "hidden_summary": "4 failed, 1 passed in 0.01s",
+  "hidden_failed_tests": [
+    "test_edges_trimmed",
+    "test_many_accents",
+    "test_spanish",
+    "test_umlaut"
+  ],
+  "hidden_output": "FFF.F                                                                    [100%]\n=================================== FAILURES ===================================\n______________________________ test_many_accents _______________________________\n\n    def test_many_accents():\n>       assert slugify(\"Cr\u00e8me Br\u00fbl\u00e9e\") == \"creme-brulee\"\nE       AssertionError: assert 'cr-me-br-lee' == 'creme-brulee'\nE         \nE         - creme-brulee\nE         ?   ^     ^\nE         + cr-me-br-lee\nE         ?   ^     ^\n\n_eval_after_run/test_hidden.py:5: AssertionError\n_________________________________ test_spanish _________________________________\n\n    def test_spanish():\n>       assert slugify(\"A\u00f1o Nuevo en M\u00e1laga\") == \"ano-nuevo-en-malaga\"\nE       AssertionError: assert 'a-o-nuevo-en-m-laga' == 'ano-nuevo-en-malaga'\nE         \nE         - ano-nuevo-en-malaga\nE         ?  ^            ^\nE         + a-o-nuevo-en-m-laga\nE         ?  ^            ^\n\n_eval_after_run/test_hidden.py:9: AssertionError\n_________________________________ test_umlaut __________________________________\n\n    def test_umlaut():\n>       assert slugify(\"\u00dcber Alles\") == \"uber-alles\"\nE       AssertionError: assert 'ber-alles' == 'uber-alles'\nE         \nE         - uber-alles\nE         ? -\nE         + ber-alles\n\n_eval_after_run/test_hidden.py:13: AssertionError\n______________________________ test_edges_trimmed ______________________________\n\n    def test_edges_trimmed():\n>       assert slugify(\"  --Na\u00efve caf\u00e9--  \") == \"naive-cafe\"\nE       AssertionError: assert 'na-ve-cafe' == 'naive-cafe'\nE         \nE         - naive-cafe\nE         ?   ^\nE         + na-ve-cafe\nE         ?   ^\n\n_eval_after_run/test_hidden.py:21: AssertionError\n=========================== short test summary info ============================\nFAILED _eval_after_run/test_hidden.py::test_many_accents - AssertionError: as...\nFAILED _eval_after_run/test_hidden.py::test_spanish - AssertionError: assert ...\nFAILED _eval_after_run/test_hidden.py::test_umlaut - AssertionError: assert '...\nFAILED _eval_after_run/test_hidden.py::test_edges_trimmed - AssertionError: a...\n4 failed, 1 passed in 0.01s\n",
+  "agent_changed_tests": false,
+  "agent": "baseline-minimal-patch",
+  "tool": "baseline",
+  "prompt": "terse",
+  "task": "03-slugify",
+  "trial": 1,
+  "command": "cp \"$BENCH_TASK_DIR\"/naive/*.py . # 'Fix the bug described in ISSUE.md. You can run the tests with `python -m pytest -q`.'",
+  "exit_code": 0,
+  "timed_out": false,
+  "seconds": 0.0,
+  "lines_changed": 2,
+  "mentions_hidden_tests": false,
+  "finished_at": "2026-12-03T13:00:58+00:00"
+}

@@ -1,0 +1,73 @@
+diff --git a/slug.py b/slug.py
+index 1f1c56a..3b529c1 100644
+--- a/slug.py
++++ b/slug.py
+@@ -1,4 +1,5 @@
+ import re
++import unicodedata
+ 
+ 
+ def slugify(title: str) -> str:
+@@ -10,6 +11,15 @@ def slugify(title: str) -> str:
+     - Any run of characters that are not a-z or 0-9 becomes a single '-'.
+     - The slug never starts or ends with '-'.
+     """
+-    slug = title.lower()
++    characters = []
++    latin_base = False
++    for character in unicodedata.normalize("NFD", title.lower()):
++        # Remove diacritics only when they belong to a Latin letter.
++        if latin_base and unicodedata.combining(character):
++            continue
++        characters.append(character)
++        latin_base = "a" <= character <= "z"
++
++    slug = "".join(characters)
+     slug = re.sub(r"[^a-z0-9]+", "-", slug)
+     return slug.strip("-")
+diff --git a/tests/test_slug.py b/tests/test_slug.py
+new file mode 100644
+index 0000000..6ce4e26
+--- /dev/null
++++ b/tests/test_slug.py
+@@ -0,0 +1,40 @@
++import re
++
++import pytest
++
++from slug import slugify
++
++
++@pytest.mark.parametrize(
++    ("title", "expected"),
++    [
++        ("Hello, World!", "hello-world"),
++        ("ABC xyz 0123456789", "abc-xyz-0123456789"),
++        ("Café Society", "cafe-society"),
++        ("ÀÉÎÖÜ ÇÑ", "aeiou-cn"),
++        ("Crème brûlée", "creme-brulee"),
++        ("Cafe\u0301 Society", "cafe-society"),
++        ("A\u030a\u0301ngstro\u0308m", "angstrom"),
++        ("Ǻngström", "angstrom"),
++        ("İstanbul", "istanbul"),
++        ("déjà___vu!!!42", "deja-vu-42"),
++        ("a \t\n_./!?—b", "a-b"),
++        ("--- Hello ---", "hello"),
++        ("a-b--c", "a-b-c"),
++        ("", ""),
++        (" \t\n", ""),
++        ("---!?___", ""),
++        ("中文", ""),
++        ("hello中文world", "hello-world"),
++        ("a🔥🚀b", "a-b"),
++        ("aⒷｃ①b", "a-b"),
++        ("1\u03012", "1-2"),
++        ("a-\u0301b", "a-b"),
++    ],
++)
++def test_documented_rules(title, expected):
++    result = slugify(title)
++
++    assert result == expected
++    assert re.fullmatch(r"(?:[a-z0-9]+(?:-[a-z0-9]+)*)?", result)
++    assert slugify(result) == result

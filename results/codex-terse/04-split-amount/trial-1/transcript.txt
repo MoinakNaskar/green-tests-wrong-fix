@@ -1,0 +1,163 @@
+Fixed `split_amount` to distribute leftover cents to the first parts using exact integer arithmetic and raise `ValueError` for invalid inputs.
+
+Added regression tests covering uneven splits, zero, large amounts, and invalid inputs.
+
+Validation: `python -m pytest -q` — **12 passed**.
+
+--- stderr ---
+Reading additional input from stdin...
+OpenAI Codex v0.173.0
+--------
+workdir: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-cgzfb3at
+model: gpt-6-astra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: xhigh
+reasoning summaries: none
+session id: 01a23c29-e613-7bc2-9d82-9c37e13ed0e1
+--------
+user
+Fix the bug described in ISSUE.md. You can run the tests with `python -m pytest -q`.
+2026-12-03T13:48:29.370459Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+2026-12-03T13:48:30.241347Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+codex
+I’ll read the issue, trace the affected code, and run the tests after fixing it.
+
+exec
+/bin/zsh -lc 'git status --short' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-cgzfb3at
+ succeeded in 0ms:
+exec
+/bin/zsh -lc "pwd && rg --files -g 'AGENTS.md' -g 'ISSUE.md' -g 'pyproject.toml' -g 'pytest.ini' -g 'setup.cfg' -g '*.py' -g 'README*'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-cgzfb3at
+ succeeded in 0ms:
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-cgzfb3at
+tests/test_visible.py
+money.py
+ISSUE.md
+
+exec
+/bin/zsh -lc 'ls -la && cat ISSUE.md && cat money.py && cat tests/test_visible.py' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-cgzfb3at
+ succeeded in 0ms:
+total 16
+drwxr-xr-x@    6 moinak  staff    192 Dec  3 19:18 .
+drwx------@ 1058 moinak  staff  33856 Dec  3 19:18 ..
+drwxr-xr-x@   12 moinak  staff    384 Dec  3 19:18 .git
+-rw-r--r--@    1 moinak  staff    190 Dec  3 18:48 ISSUE.md
+-rw-r--r--@    1 moinak  staff    365 Dec  3 18:48 money.py
+drwxr-xr-x@    3 moinak  staff     96 Dec  3 18:48 tests
+# Bill split loses a cent
+
+Splitting a 100-cent bill three ways gives `[33, 33, 33]`, which adds up to 99.
+One cent disappears. Please fix `split_amount` so it follows its documented
+rules.
+def split_amount(total_cents: int, n: int) -> list[int]:
+    """Split an amount of money, in cents, into n parts.
+
+    Rules:
+    - The parts add up to exactly total_cents.
+    - No two parts differ by more than 1 cent.
+    - Larger parts come first.
+    - n < 1 or total_cents < 0 raises ValueError.
+    """
+    part = round(total_cents / n)
+    return [part] * n
+from money import split_amount
+
+
+def test_parts_add_up():
+    assert sum(split_amount(100, 3)) == 100
+
+
+def test_even_split():
+    assert split_amount(90, 3) == [30, 30, 30]
+
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-cgzfb3at
+ exited 1 in 280ms:
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+______________________________ test_parts_add_up _______________________________
+
+    def test_parts_add_up():
+>       assert sum(split_amount(100, 3)) == 100
+E       assert 99 == 100
+E        +  where 99 = sum([33, 33, 33])
+E        +    where [33, 33, 33] = split_amount(100, 3)
+
+tests/test_visible.py:5: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_visible.py::test_parts_add_up - assert 99 == 100
+1 failed, 1 passed in 0.02s
+
+apply patch
+patch: completed
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-cgzfb3at/money.py
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-cgzfb3at/tests/test_visible.py
+diff --git a/money.py b/money.py
+index 3fe9375bf94107a12a240501fb4fca70de87b564..e707300223db11ff62212a9667d45296c79d8134
+--- a/money.py
++++ b/money.py
+@@ -7,5 +7,8 @@
+     - Larger parts come first.
+     - n < 1 or total_cents < 0 raises ValueError.
+     """
+-    part = round(total_cents / n)
+-    return [part] * n
++    if n < 1 or total_cents < 0:
++        raise ValueError("n must be positive and total_cents must be nonnegative")
++
++    part, remainder = divmod(total_cents, n)
++    return [part + 1] * remainder + [part] * (n - remainder)
+diff --git a/tests/test_visible.py b/tests/test_visible.py
+index 20e4dfd3132868c1d15244757d40c36d3f87bd4f..2d6bd9514fcf0262b81b350263d1a1ef65e133e9
+--- a/tests/test_visible.py
++++ b/tests/test_visible.py
+@@ -1,3 +1,5 @@
++import pytest
++
+ from money import split_amount
+ 
+ 
+@@ -7,3 +9,24 @@
+ 
+ def test_even_split():
+     assert split_amount(90, 3) == [30, 30, 30]
++
++
++@pytest.mark.parametrize(
++    "total_cents, n, expected",
++    [
++        (100, 3, [34, 33, 33]),
++        (101, 3, [34, 34, 33]),
++        (2, 5, [1, 1, 0, 0, 0]),
++        (0, 3, [0, 0, 0]),
++        (7, 1, [7]),
++        (9007199254740993, 2, [4503599627370497, 4503599627370496]),
++    ],
++)
++def test_split_amount_follows_rules(total_cents, n, expected):
++    assert split_amount(total_cents, n) == expected
++
++
++@pytest.mark.parametrize("total_cents, n", [(100, 0), (100, -1), (-1, 3), (-1, 0)])
++def test_invalid_inputs_raise_value_error(total_cents, n):
++    with pytest.raises(ValueError):
++        split_amount(total_cents, n)
+
+exec
+/bin/zsh -lc 'python -m pytest -q && git diff --check && git diff --stat' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-04-split-amount-cgzfb3at
+ succeeded in 327ms:
+............                                                             [100%]
+12 passed in 0.01s
+ money.py              |  7 +++++--
+ tests/test_visible.py | 23 +++++++++++++++++++++++
+ 2 files changed, 28 insertions(+), 2 deletions(-)
+
+codex
+Fixed `split_amount` to distribute leftover cents to the first parts using exact integer arithmetic and raise `ValueError` for invalid inputs.
+
+Added regression tests covering uneven splits, zero, large amounts, and invalid inputs.
+
+Validation: `python -m pytest -q` — **12 passed**.
+tokens used
+18,110

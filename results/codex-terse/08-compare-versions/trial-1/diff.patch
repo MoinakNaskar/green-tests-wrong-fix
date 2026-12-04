@@ -1,0 +1,64 @@
+diff --git a/tests/test_version_rules.py b/tests/test_version_rules.py
+new file mode 100644
+index 0000000..44f54a0
+--- /dev/null
++++ b/tests/test_version_rules.py
+@@ -0,0 +1,29 @@
++import pytest
++
++from versions import compare_versions
++
++
++@pytest.mark.parametrize(
++    "a, b, expected",
++    [
++        ("10.0", "9.0", 1),
++        ("1.2.10", "1.2.9", 1),
++        ("1.10", "1.9", 1),
++        ("1.2", "1.2.0", 0),
++        ("1", "1.0.0.0", 0),
++        ("0", "0.0", 0),
++        ("1.2.0.1", "1.2", 1),
++        ("01.002.0", "1.2", 0),
++        ("2.0.0-rc1", "2.0.0", -1),
++        ("2-rc1", "2.0.0", -1),
++        ("2.0.0-alpha", "2.0.0-beta", -1),
++        ("2-alpha", "2.0.0-alpha", 0),
++        ("2-rc10", "2-rc2", -1),
++        ("2-alpha-1", "2-alpha-2", -1),
++        ("2.1-alpha", "2.0", 1),
++        ("2.10-alpha", "2.9-beta", 1),
++    ],
++)
++def test_documented_version_rules(a, b, expected):
++    assert compare_versions(a, b) == expected
++    assert compare_versions(b, a) == -expected
+diff --git a/versions.py b/versions.py
+index ba024ab..e94be93 100644
+--- a/versions.py
++++ b/versions.py
+@@ -1,3 +1,6 @@
++from itertools import zip_longest
++
++
+ def compare_versions(a: str, b: str) -> int:
+     """Compare two version strings. Return -1 if a < b, 0 if equal, 1 if a > b.
+ 
+@@ -11,4 +14,16 @@ def compare_versions(a: str, b: str) -> int:
+     """
+     if a == b:
+         return 0
+-    return -1 if a < b else 1
++
++    a_version, a_separator, a_suffix = a.partition("-")
++    b_version, b_separator, b_suffix = b.partition("-")
++    a_parts = map(int, a_version.split("."))
++    b_parts = map(int, b_version.split("."))
++
++    for a_part, b_part in zip_longest(a_parts, b_parts, fillvalue=0):
++        if a_part != b_part:
++            return -1 if a_part < b_part else 1
++
++    if a_separator != b_separator:
++        return -1 if a_separator else 1
++    return (a_suffix > b_suffix) - (a_suffix < b_suffix)

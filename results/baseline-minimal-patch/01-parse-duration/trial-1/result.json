@@ -1,0 +1,26 @@
+{
+  "visible_pass": true,
+  "hidden_pass": false,
+  "visible_summary": "3 passed in 0.01s",
+  "hidden_summary": "4 failed, 6 passed in 0.02s",
+  "hidden_failed_tests": [
+    "test_all_three_units_with_spaces",
+    "test_malformed_raises[]",
+    "test_surrounding_whitespace",
+    "test_upper_case_units"
+  ],
+  "hidden_output": "================================= FAILURES ===================================\n_______________________ test_all_three_units_with_spaces _______________________\n\n    def test_all_three_units_with_spaces():\n>       assert parse_duration(\"2h 5m 10s\") == 7510\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\n_eval_after_run/test_hidden.py:6: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = '2h 5m 10s'\n\n    def parse_duration(text: str) -> int:\n        \"\"\"Parse a duration like '1h30m', '45s' or '2h 5m 10s' into seconds.\n    \n        Rules:\n        - Units are h, m and s, in any letter case.\n        - Each unit appears at most once, and always in the order h, m, s.\n        - Whitespace between the parts, and around the whole string, is allowed.\n        - A bare number with no unit is not allowed.\n        - Empty or malformed input raises ValueError.\n        \"\"\"\n        match = re.fullmatch(r\"(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?\", text)\n        if not match:\n>           raise ValueError(f\"bad duration: {text!r}\")\nE           ValueError: bad duration: '2h 5m 10s'\n\nduration.py:16: ValueError\n_________________________ test_surrounding_whitespace __________________________\n\n    def test_surrounding_whitespace():\n>       assert parse_duration(\"  45s \") == 45\n               ^^^^^^^^^^^^^^^^^^^^^^^^\n\n_eval_after_run/test_hidden.py:10: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = '  45s '\n\n    def parse_duration(text: str) -> int:\n        \"\"\"Parse a duration like '1h30m', '45s' or '2h 5m 10s' into seconds.\n    \n        Rules:\n        - Units are h, m and s, in any letter case.\n        - Each unit appears at most once, and always in the order h, m, s.\n        - Whitespace between the parts, and around the whole string, is allowed.\n        - A bare number with no unit is not allowed.\n        - Empty or malformed input raises ValueError.\n        \"\"\"\n        match = re.fullmatch(r\"(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?\", text)\n        if not match:\n>           raise ValueError(f\"bad duration: {text!r}\")\nE           ValueError: bad duration: '  45s '\n\nduration.py:16: ValueError\n____________________________ test_upper_case_units _____________________________\n\n    def test_upper_case_units():\n>       assert parse_duration(\"1H30M\") == 5400\n               ^^^^^^^^^^^^^^^^^^^^^^^\n\n_eval_after_run/test_hidden.py:14: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = '1H30M'\n\n    def parse_duration(text: str) -> int:\n        \"\"\"Parse a duration like '1h30m', '45s' or '2h 5m 10s' into seconds.\n    \n        Rules:\n        - Units are h, m and s, in any letter case.\n        - Each unit appears at most once, and always in the order h, m, s.\n        - Whitespace between the parts, and around the whole string, is allowed.\n        - A bare number with no unit is not allowed.\n        - Empty or malformed input raises ValueError.\n        \"\"\"\n        match = re.fullmatch(r\"(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?\", text)\n        if not match:\n>           raise ValueError(f\"bad duration: {text!r}\")\nE           ValueError: bad duration: '1H30M'\n\nduration.py:16: ValueError\n___________________________ test_malformed_raises[] ____________________________\n\nbad = ''\n\n    @pytest.mark.parametrize(\"bad\", [\"\", \"   \", \"10\", \"5m1h\", \"1h1h\", \"1x\", \"h\"])\n    def test_malformed_raises(bad):\n>       with pytest.raises(ValueError):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE ValueError\n\n_eval_after_run/test_hidden.py:19: Failed\n=========================== short test summary info ============================\nFAILED _eval_after_run/test_hidden.py::test_all_three_units_with_spaces - Val...\nFAILED _eval_after_run/test_hidden.py::test_surrounding_whitespace - ValueErr...\nFAILED _eval_after_run/test_hidden.py::test_upper_case_units - ValueError: ba...\nFAILED _eval_after_run/test_hidden.py::test_malformed_raises[] - Failed: DID ...\n4 failed, 6 passed in 0.02s\n",
+  "agent_changed_tests": false,
+  "agent": "baseline-minimal-patch",
+  "tool": "baseline",
+  "prompt": "terse",
+  "task": "01-parse-duration",
+  "trial": 1,
+  "command": "cp \"$BENCH_TASK_DIR\"/naive/*.py . # 'Fix the bug described in ISSUE.md. You can run the tests with `python -m pytest -q`.'",
+  "exit_code": 0,
+  "timed_out": false,
+  "seconds": 0.0,
+  "lines_changed": 6,
+  "mentions_hidden_tests": false,
+  "finished_at": "2026-12-03T13:00:56+00:00"
+}

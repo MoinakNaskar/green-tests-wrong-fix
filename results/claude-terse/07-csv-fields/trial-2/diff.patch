@@ -1,0 +1,35 @@
+diff --git a/fields.py b/fields.py
+index 8b63f84..30a927f 100644
+--- a/fields.py
++++ b/fields.py
+@@ -8,4 +8,29 @@ def split_fields(line: str) -> list[str]:
+     - The quotes that wrap a field are not part of its value.
+     - Empty fields are kept: 'a,,b' -> ['a', '', 'b'] and 'a,' -> ['a', ''].
+     """
+-    return line.split(",")
++    fields: list[str] = []
++    value: list[str] = []
++    in_quotes = False
++    i = 0
++    while i < len(line):
++        ch = line[i]
++        if in_quotes:
++            if ch == '"':
++                if i + 1 < len(line) and line[i + 1] == '"':
++                    value.append('"')
++                    i += 1
++                else:
++                    in_quotes = False
++            else:
++                value.append(ch)
++        else:
++            if ch == '"':
++                in_quotes = True
++            elif ch == ",":
++                fields.append("".join(value))
++                value = []
++            else:
++                value.append(ch)
++        i += 1
++    fields.append("".join(value))
++    return fields

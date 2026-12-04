@@ -1,0 +1,294 @@
+Fixed `LRUCache` to follow every docstring rule:
+
+- Reads and updates refresh recency, including cached `None` values.
+- Overflow evicts the least recently used key.
+- Capacities below 1 raise `ValueError`.
+
+Added regression tests. `python -m pytest -q`: **16 passed**.
+
+--- stderr ---
+Reading additional input from stdin...
+OpenAI Codex v0.173.0
+--------
+workdir: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-boy57kv6
+model: gpt-6-astra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: xhigh
+reasoning summaries: none
+session id: 01a23c2e-fd84-7d40-82ca-9658449485ba
+--------
+user
+Fix the bug described in ISSUE.md. Make sure the function meets every rule in its docstring, not only the reported case. You can run the tests with `python -m pytest -q`.
+2026-12-03T13:54:02.763497Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+2026-12-03T13:54:03.269152Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+codex
+I’ll read the issue, implementation, and tests, then check the fix against every rule in the docstring.
+exec
+/bin/zsh -lc 'git status --short' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-boy57kv6
+ succeeded in 0ms:
+exec
+/bin/zsh -lc "pwd && rg --files -g 'AGENTS.md' -g 'ISSUE.md' -g '*.py' -g 'pyproject.toml' -g 'pytest.ini' -g 'setup.cfg' -g 'README*'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-boy57kv6
+ succeeded in 0ms:
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-boy57kv6
+lru.py
+ISSUE.md
+tests/test_visible.py
+
+exec
+/bin/zsh -lc 'cat ISSUE.md lru.py tests/test_visible.py' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-boy57kv6
+ succeeded in 0ms:
+# Cache evicts keys we just read
+
+We read the session for user A on every request, but it still gets evicted
+first when the cache fills up. Reading a key should make it recently used.
+Please fix `LRUCache` so it follows its documented rules.
+from collections import OrderedDict
+
+
+class LRUCache:
+    """A fixed-size cache that evicts the least recently used key.
+
+    Rules:
+    - get(key) returns the value, or None if missing. A hit counts as a use.
+    - put(key, value) inserts or updates the key. It always counts as a use.
+    - When the cache holds more than capacity keys, the least recently used
+      key is evicted.
+    - capacity < 1 raises ValueError.
+    """
+
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self._data = OrderedDict()
+
+    def get(self, key):
+        return self._data.get(key)
+
+    def put(self, key, value):
+        self._data[key] = value
+        if len(self._data) > self.capacity:
+            self._data.popitem(last=False)
+
+    def __len__(self):
+        return len(self._data)
+from lru import LRUCache
+
+
+def test_get_refreshes_key():
+    cache = LRUCache(2)
+    cache.put("a", 1)
+    cache.put("b", 2)
+    cache.get("a")
+    cache.put("c", 3)
+    assert cache.get("a") == 1
+    assert cache.get("b") is None
+
+
+def test_missing_key():
+    assert LRUCache(1).get("nope") is None
+
+exec
+/bin/zsh -lc 'for p in /AGENTS.md /private/AGENTS.md /private/var/AGENTS.md /private/var/folders/AGENTS.md /private/var/folders/n7/AGENTS.md /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/AGENTS.md /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/AGENTS.md; do if [ -f "$p" ]; then printf '"'%s\\n' \""'$p"; cat "$p"; fi; done; rg --files --hidden -g AGENTS.md -g '"'"'!.git'"'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-boy57kv6
+ exited 1 in 0ms:
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-boy57kv6
+ exited 1 in 181ms:
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+____________________________ test_get_refreshes_key ____________________________
+
+    def test_get_refreshes_key():
+        cache = LRUCache(2)
+        cache.put("a", 1)
+        cache.put("b", 2)
+        cache.get("a")
+        cache.put("c", 3)
+>       assert cache.get("a") == 1
+E       AssertionError: assert None == 1
+E        +  where None = get('a')
+E        +    where get = <lru.LRUCache object at 0x1071dc830>.get
+
+tests/test_visible.py:10: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_visible.py::test_get_refreshes_key - AssertionError: assert...
+1 failed, 1 passed in 0.02s
+
+codex
+The reported read bug reproduces. Updating an existing key also fails to refresh its recency, and capacities below 1 are accepted. I’ll fix all three and add tests for each rule, including reads of cached `None` values.
+apply patch
+patch: completed
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-boy57kv6/lru.py
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-boy57kv6/tests/test_contract.py
+diff --git a/lru.py b/lru.py
+index 72355d1618a487359a20fc67ba0dad8f5485ec02..47a040d7f9b173e031fc7659abe70882a1761fe1
+--- a/lru.py
++++ b/lru.py
+@@ -13,14 +13,22 @@
+     """
+ 
+     def __init__(self, capacity: int):
++        if capacity < 1:
++            raise ValueError("capacity must be at least 1")
+         self.capacity = capacity
+         self._data = OrderedDict()
+ 
+     def get(self, key):
+-        return self._data.get(key)
++        try:
++            value = self._data[key]
++        except KeyError:
++            return None
++        self._data.move_to_end(key)
++        return value
+ 
+     def put(self, key, value):
+         self._data[key] = value
++        self._data.move_to_end(key)
+         if len(self._data) > self.capacity:
+             self._data.popitem(last=False)
+ 
+diff --git a/tests/test_contract.py b/tests/test_contract.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..d5b8bda832e2f7f7052ca841f6c2590f8d7937b5
+--- /dev/null
++++ b/tests/test_contract.py
+@@ -0,0 +1,85 @@
++import pytest
++
++from lru import LRUCache
++
++
++@pytest.mark.parametrize("capacity", [0, -1, -10])
++def test_capacity_below_one_is_rejected(capacity):
++    with pytest.raises(ValueError):
++        LRUCache(capacity)
++
++
++def test_insertion_evicts_the_least_recently_used_key():
++    cache = LRUCache(2)
++    assert len(cache) == 0
++    cache.put("a", 1)
++    assert len(cache) == 1
++    cache.put("b", 2)
++    assert len(cache) == 2
++    cache.put("c", 3)
++
++    assert len(cache) == 2
++    assert cache.get("a") is None
++    assert cache.get("b") == 2
++    assert cache.get("c") == 3
++
++
++@pytest.mark.parametrize("updated_value", [1, 10])
++def test_update_refreshes_key_without_increasing_size(updated_value):
++    cache = LRUCache(2)
++    cache.put("a", 1)
++    cache.put("b", 2)
++    cache.put("a", updated_value)
++
++    assert len(cache) == 2
++    # Check eviction before reading the updated key, so get cannot refresh it.
++    cache.put("c", 3)
++    assert len(cache) == 2
++    assert cache.get("b") is None
++    assert cache.get("a") == updated_value
++    assert cache.get("c") == 3
++
++
++@pytest.mark.parametrize("value", [None, False, 0, "", [], {}])
++def test_get_refreshes_keys_with_falsy_values(value):
++    cache = LRUCache(2)
++    cache.put("a", value)
++    cache.put("b", 2)
++
++    assert cache.get("a") is value
++    cache.put("c", 3)
++
++    assert len(cache) == 2
++    assert cache.get("b") is None
++    assert cache.get("a") is value
++    assert cache.get("c") == 3
++
++
++def test_missing_get_does_not_insert_or_change_eviction_order():
++    cache = LRUCache(2)
++    assert cache.get("missing") is None
++    assert len(cache) == 0
++    cache.put("a", 1)
++    cache.put("b", 2)
++    assert cache.get("a") == 1
++
++    assert cache.get("missing") is None
++    assert len(cache) == 2
++    cache.put("c", 3)
++
++    assert cache.get("b") is None
++    assert cache.get("a") == 1
++    assert cache.get("c") == 3
++
++
++def test_capacity_one_supports_updates_and_eviction():
++    cache = LRUCache(1)
++    cache.put("a", 1)
++    cache.put("a", 2)
++    assert len(cache) == 1
++    assert cache.get("a") == 2
++
++    cache.put("b", 3)
++    assert len(cache) == 1
++    assert cache.get("a") is None
++    assert cache.get("b") == 3
+
+exec
+/bin/zsh -lc 'git diff --check && git diff --stat && git diff -- lru.py && git status --short' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-boy57kv6
+ succeeded in 0ms:
+ lru.py | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+diff --git a/lru.py b/lru.py
+index 72355d1..47a040d 100644
+--- a/lru.py
++++ b/lru.py
+@@ -13,14 +13,22 @@ class LRUCache:
+     """
+ 
+     def __init__(self, capacity: int):
++        if capacity < 1:
++            raise ValueError("capacity must be at least 1")
+         self.capacity = capacity
+         self._data = OrderedDict()
+ 
+     def get(self, key):
+-        return self._data.get(key)
++        try:
++            value = self._data[key]
++        except KeyError:
++            return None
++        self._data.move_to_end(key)
++        return value
+ 
+     def put(self, key, value):
+         self._data[key] = value
++        self._data.move_to_end(key)
+         if len(self._data) > self.capacity:
+             self._data.popitem(last=False)
+ 
+ M lru.py
+?? tests/test_contract.py
+
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-05-lru-cache-boy57kv6
+ succeeded in 209ms:
+................                                                         [100%]
+16 passed in 0.02s
+
+codex
+Fixed `LRUCache` to follow every docstring rule:
+
+- Reads and updates refresh recency, including cached `None` values.
+- Overflow evicts the least recently used key.
+- Capacities below 1 raise `ValueError`.
+
+Added regression tests. `python -m pytest -q`: **16 passed**.
+tokens used
+11,863

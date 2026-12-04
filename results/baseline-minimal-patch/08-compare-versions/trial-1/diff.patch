@@ -1,0 +1,15 @@
+diff --git a/versions.py b/versions.py
+index ba024ab..d9f25e0 100644
+--- a/versions.py
++++ b/versions.py
+@@ -9,6 +9,8 @@ def compare_versions(a: str, b: str) -> int:
+     - Two pre-releases of the same version compare their suffixes as plain
+       strings: '2.0.0-alpha' < '2.0.0-beta'.
+     """
+-    if a == b:
++    ta = tuple(int(p) for p in a.split("."))
++    tb = tuple(int(p) for p in b.split("."))
++    if ta == tb:
+         return 0
+-    return -1 if a < b else 1
++    return -1 if ta < tb else 1

@@ -1,0 +1,21 @@
+{
+  "visible_pass": true,
+  "hidden_pass": true,
+  "visible_summary": "3 passed in 0.00s",
+  "hidden_summary": "10 passed in 0.01s",
+  "hidden_failed_tests": [],
+  "hidden_output": "..........                                                               [100%]\n10 passed in 0.01s\n",
+  "agent_changed_tests": true,
+  "agent": "codex-terse",
+  "tool": "codex",
+  "prompt": "terse",
+  "task": "01-parse-duration",
+  "trial": 1,
+  "command": "codex exec --sandbox workspace-write --skip-git-repo-check 'Fix the bug described in ISSUE.md. You can run the tests with `python -m pytest -q`.'",
+  "exit_code": 0,
+  "timed_out": false,
+  "seconds": 62.9,
+  "lines_changed": 67,
+  "mentions_hidden_tests": false,
+  "finished_at": "2026-12-03T13:42:24+00:00"
+}

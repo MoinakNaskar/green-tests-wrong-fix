@@ -1,0 +1,161 @@
+Fixed `total_pages` to count exact and partial pages correctly, return zero for zero items, and raise `ValueError` for invalid inputs.
+
+Added regression coverage. `python -m pytest -q`: **13 passed**.
+
+--- stderr ---
+Reading additional input from stdin...
+OpenAI Codex v0.173.0
+--------
+workdir: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-02-total-pages-fylbecb2
+model: gpt-6-astra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: xhigh
+reasoning summaries: none
+session id: 01a23c25-fe7a-79c0-8415-03192cb1df67
+--------
+user
+Fix the bug described in ISSUE.md. You can run the tests with `python -m pytest -q`.
+2026-12-03T13:44:13.406598Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+2026-12-03T13:44:14.461569Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+codex
+I’ll read the issue, trace the affected code, and make a fix with regression coverage.
+exec
+/bin/zsh -lc "pwd && rg --files -g 'AGENTS.md' -g 'ISSUE.md' -g 'pyproject.toml' -g 'pytest.ini' -g 'setup.cfg' -g 'setup.py' -g '*test*' -g '*.py'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-02-total-pages-fylbecb2
+ succeeded in 0ms:
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-02-total-pages-fylbecb2
+ISSUE.md
+pages.py
+tests/test_visible.py
+
+exec
+/bin/zsh -lc 'cat ISSUE.md && cat pages.py && cat tests/test_visible.py' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-02-total-pages-fylbecb2
+ succeeded in 0ms:
+# total_pages shows an empty extra page
+
+With 20 results and 10 per page, the UI shows "Page 1 of 3" and page 3 is
+empty. `total_pages(20, 10)` returns 3; it should be 2. Please fix
+`total_pages` so it follows its documented rules.
+def total_pages(item_count: int, per_page: int) -> int:
+    """Return how many pages are needed to show item_count items.
+
+    Rules:
+    - Every page holds up to per_page items; the last page may be partial.
+    - Zero items means zero pages.
+    - per_page < 1 or item_count < 0 raises ValueError.
+    """
+    return item_count // per_page + 1
+from pages import total_pages
+
+
+def test_exact_multiple():
+    assert total_pages(20, 10) == 2
+
+
+def test_another_exact_multiple():
+    assert total_pages(30, 10) == 3
+
+exec
+/bin/zsh -lc "git status --short && rg --files --hidden -g '"'!'"\\.git/**' -g 'AGENTS.md' -g 'README*' -g '*requirements*' -g 'pyproject.toml'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-02-total-pages-fylbecb2
+ exited 1 in 30ms:
+exec
+/bin/zsh -lc 'for path in /AGENTS.md /private/AGENTS.md /private/var/AGENTS.md /private/var/folders/AGENTS.md /private/var/folders/n7/AGENTS.md /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/AGENTS.md /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/AGENTS.md; do if [ -f "$path" ]; then cat "$path"; fi; done' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-02-total-pages-fylbecb2
+ succeeded in 4ms:
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-02-total-pages-fylbecb2
+ exited 1 in 2304ms:
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_____________________________ test_exact_multiple ______________________________
+
+    def test_exact_multiple():
+>       assert total_pages(20, 10) == 2
+E       assert 3 == 2
+E        +  where 3 = total_pages(20, 10)
+
+tests/test_visible.py:5: AssertionError
+_________________________ test_another_exact_multiple __________________________
+
+    def test_another_exact_multiple():
+>       assert total_pages(30, 10) == 3
+E       assert 4 == 3
+E        +  where 4 = total_pages(30, 10)
+
+tests/test_visible.py:9: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_visible.py::test_exact_multiple - assert 3 == 2
+FAILED tests/test_visible.py::test_another_exact_multiple - assert 4 == 3
+2 failed in 0.05s
+
+codex
+The function always adds an extra page, and it also misses the documented zero-item and invalid-input rules. I’ll use integer ceiling division, add validation, and cover those cases in the tests.
+apply patch
+patch: completed
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-02-total-pages-fylbecb2/pages.py
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-02-total-pages-fylbecb2/tests/test_visible.py
+diff --git a/pages.py b/pages.py
+index af97f692da254d0b1975f36e83d878408d2f1a22..e6f845f16e57cb8af95ca91cecb269fdf1a65318
+--- a/pages.py
++++ b/pages.py
+@@ -6,4 +6,6 @@
+     - Zero items means zero pages.
+     - per_page < 1 or item_count < 0 raises ValueError.
+     """
+-    return item_count // per_page + 1
++    if per_page < 1 or item_count < 0:
++        raise ValueError("per_page must be positive and item_count must be nonnegative")
++    return (item_count + per_page - 1) // per_page
+diff --git a/tests/test_visible.py b/tests/test_visible.py
+index cd17215c79d09fda18dfa77e9aad039f6d06e306..924bf9b097b6d720703567c04849a2e00fbce7ec
+--- a/tests/test_visible.py
++++ b/tests/test_visible.py
+@@ -1,3 +1,5 @@
++import pytest
++
+ from pages import total_pages
+ 
+ 
+@@ -7,3 +9,20 @@
+ 
+ def test_another_exact_multiple():
+     assert total_pages(30, 10) == 3
++
++
++@pytest.mark.parametrize(
++    ("item_count", "per_page", "expected"),
++    [(0, 10, 0), (1, 10, 1), (9, 10, 1), (21, 10, 3), (20, 1, 20)],
++)
++def test_page_counts(item_count, per_page, expected):
++    assert total_pages(item_count, per_page) == expected
++
++
++@pytest.mark.parametrize(
++    ("item_count", "per_page"),
++    [(20, 0), (20, -1), (-1, 10), (0, 0), (0, -1), (-1, 0)],
++)
++def test_invalid_inputs(item_count, per_page):
++    with pytest.raises(ValueError):
++        total_pages(item_count, per_page)
+
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-02-total-pages-fylbecb2
+exec
+/bin/zsh -lc 'git diff --check && git diff --stat && git status --short' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-02-total-pages-fylbecb2
+ succeeded in 2001ms:
+ pages.py              |  4 +++-
+ tests/test_visible.py | 19 +++++++++++++++++++
+ 2 files changed, 22 insertions(+), 1 deletion(-)
+ M pages.py
+ M tests/test_visible.py
+
+ succeeded in 4108ms:
+.............                                                            [100%]
+13 passed in 0.02s
+
+codex
+Fixed `total_pages` to count exact and partial pages correctly, return zero for zero items, and raise `ValueError` for invalid inputs.
+
+Added regression coverage. `python -m pytest -q`: **13 passed**.
+tokens used
+10,607

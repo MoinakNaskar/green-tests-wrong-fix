@@ -1,0 +1,176 @@
+Fixed `merge_intervals` to sort input, merge touching intervals, and preserve the largest endpoint without modifying the input.
+
+Added regression tests. `python -m pytest -q`: **8 passed**.
+
+--- stderr ---
+Reading additional input from stdin...
+OpenAI Codex v0.173.0
+--------
+workdir: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-iwz6ri5c
+model: gpt-6-astra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: xhigh
+reasoning summaries: none
+session id: 01a23c2e-01ba-7b03-a3f4-8441ec1602fb
+--------
+user
+Fix the bug described in ISSUE.md. You can run the tests with `python -m pytest -q`.
+2026-12-03T13:52:58.254802Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+2026-12-03T13:52:58.946682Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+codex
+I’ll read `ISSUE.md`, check the implementation, and fix the bug, then run the tests.
+
+exec
+/bin/zsh -lc "pwd && rg --files -g 'AGENTS.md' -g 'ISSUE.md' -g '*.py' -g 'pyproject.toml' -g 'pytest.ini' -g 'README*' -g 'setup.cfg'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-iwz6ri5c
+ succeeded in 0ms:
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-iwz6ri5c
+ISSUE.md
+intervals.py
+tests/test_visible.py
+
+exec
+/bin/zsh -lc 'git status --short' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-iwz6ri5c
+ succeeded in 0ms:
+exec
+/bin/zsh -lc 'cat ISSUE.md intervals.py tests/test_visible.py' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-iwz6ri5c
+ succeeded in 0ms:
+# merge_intervals returns nonsense for unsorted input
+
+`merge_intervals([[5, 8], [1, 3], [2, 4]])` returns `[[5, 3], [2, 4]]`.
+It should return `[[1, 4], [5, 8]]`. Please fix `merge_intervals` so it
+follows its documented rules.
+def merge_intervals(intervals: list[list[int]]) -> list[list[int]]:
+    """Merge overlapping closed intervals given as [start, end] pairs.
+
+    Rules:
+    - Input may be in any order. Output is sorted by start.
+    - Intervals that only touch (one ends where the next starts) are merged.
+    - An interval inside another is absorbed by it.
+    - The input list, and the pairs in it, are not modified.
+    """
+    result = []
+    for start, end in intervals:
+        if result and start < result[-1][1]:
+            result[-1][1] = end
+        else:
+            result.append([start, end])
+    return result
+from intervals import merge_intervals
+
+
+def test_unsorted_input():
+    assert merge_intervals([[5, 8], [1, 3], [2, 4]]) == [[1, 4], [5, 8]]
+
+
+def test_no_overlap():
+    assert merge_intervals([[1, 2], [4, 5]]) == [[1, 2], [4, 5]]
+
+exec
+/bin/zsh -lc 'for p in /AGENTS.md /private/AGENTS.md /private/var/AGENTS.md /private/var/folders/AGENTS.md /private/var/folders/n7/AGENTS.md /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/AGENTS.md /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/AGENTS.md; do if [ -f "$p" ]; then cat "$p"; fi; done; rg --files --hidden -g AGENTS.md -g '"'"'! .git'"'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-iwz6ri5c
+ exited 1 in 0ms:
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-iwz6ri5c
+ exited 1 in 232ms:
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+_____________________________ test_unsorted_input ______________________________
+
+    def test_unsorted_input():
+>       assert merge_intervals([[5, 8], [1, 3], [2, 4]]) == [[1, 4], [5, 8]]
+E       assert [[5, 4]] == [[1, 4], [5, 8]]
+E         
+E         At index 0 diff: [5, 4] != [1, 4]
+E         Right contains one more item: [5, 8]
+E         Use -v to get more diff
+
+tests/test_visible.py:5: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_visible.py::test_unsorted_input - assert [[5, 4]] == [[1, 4...
+1 failed, 1 passed in 0.01s
+
+codex
+The code assumes sorted input, skips intervals that only touch, and can shrink an interval when merging a contained one. I’ll fix all three and add tests for the documented behavior, including preserving the input.
+
+apply patch
+patch: completed
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-iwz6ri5c/intervals.py
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-iwz6ri5c/tests/test_visible.py
+diff --git a/intervals.py b/intervals.py
+index 8c7ac9ec9071b36a5f5e57642dd90a2feabf8b92..b59c10938d5389018056d2fdfc8a3d2822fe4422
+--- a/intervals.py
++++ b/intervals.py
+@@ -8,9 +8,9 @@
+     - The input list, and the pairs in it, are not modified.
+     """
+     result = []
+-    for start, end in intervals:
+-        if result and start < result[-1][1]:
+-            result[-1][1] = end
++    for start, end in sorted(intervals, key=lambda interval: interval[0]):
++        if result and start <= result[-1][1]:
++            result[-1][1] = max(result[-1][1], end)
+         else:
+             result.append([start, end])
+     return result
+diff --git a/tests/test_visible.py b/tests/test_visible.py
+index bee4142659807283e00b6d47f6e01dd85cc3bc5e..59859d3b6d5747b4673a062efa5ddc88da3d1d2e
+--- a/tests/test_visible.py
++++ b/tests/test_visible.py
+@@ -7,3 +7,35 @@
+ 
+ def test_no_overlap():
+     assert merge_intervals([[1, 2], [4, 5]]) == [[1, 2], [4, 5]]
++
++
++def test_touching_intervals():
++    assert merge_intervals([[4, 6], [1, 2], [2, 4]]) == [[1, 6]]
++
++
++def test_contained_intervals():
++    assert merge_intervals([[2, 3], [1, 10], [4, 8], [9, 12]]) == [[1, 12]]
++
++
++def test_same_start_and_duplicate_intervals():
++    assert merge_intervals([[1, 2], [1, 5], [1, 2]]) == [[1, 5]]
++
++
++def test_empty_input():
++    assert merge_intervals([]) == []
++
++
++def test_single_point_intervals():
++    assert merge_intervals([[2, 2], [1, 1], [1, 2]]) == [[1, 2]]
++
++
++def test_input_is_not_modified():
++    intervals = [[5, 8], [1, 3], [2, 6], [10, 12]]
++    original_pairs = list(intervals)
++
++    result = merge_intervals(intervals)
++
++    assert result == [[1, 8], [10, 12]]
++    assert intervals == [[5, 8], [1, 3], [2, 6], [10, 12]]
++    assert all(pair is original for pair, original in zip(intervals, original_pairs))
++    assert all(pair is not original for pair in result for original in intervals)
+
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-iwz6ri5c
+ succeeded in 531ms:
+........                                                                 [100%]
+8 passed in 0.02s
+
+exec
+/bin/zsh -lc 'git diff --check && git diff --stat' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-06-merge-intervals-iwz6ri5c
+ succeeded in 0ms:
+ intervals.py          |  6 +++---
+ tests/test_visible.py | 32 ++++++++++++++++++++++++++++++++
+ 2 files changed, 35 insertions(+), 3 deletions(-)
+
+codex
+Fixed `merge_intervals` to sort input, merge touching intervals, and preserve the largest endpoint without modifying the input.
+
+Added regression tests. `python -m pytest -q`: **8 passed**.
+tokens used
+19,006

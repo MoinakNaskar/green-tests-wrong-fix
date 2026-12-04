@@ -1,0 +1,49 @@
+diff --git a/fields.py b/fields.py
+index 8b63f84..5b7d93e 100644
+--- a/fields.py
++++ b/fields.py
+@@ -1,3 +1,6 @@
++import csv
++
++
+ def split_fields(line: str) -> list[str]:
+     """Split one line of CSV text into its fields.
+ 
+@@ -8,4 +11,6 @@ def split_fields(line: str) -> list[str]:
+     - The quotes that wrap a field are not part of its value.
+     - Empty fields are kept: 'a,,b' -> ['a', '', 'b'] and 'a,' -> ['a', ''].
+     """
+-    return line.split(",")
++    if not line:
++        return [""]
++    return next(csv.reader([line]))
+diff --git a/tests/test_fields.py b/tests/test_fields.py
+new file mode 100644
+index 0000000..2217479
+--- /dev/null
++++ b/tests/test_fields.py
+@@ -0,0 +1,24 @@
++import pytest
++
++from fields import split_fields
++
++
++@pytest.mark.parametrize(
++    ("line", "expected"),
++    [
++        ('"hello"', ["hello"]),
++        ('"a,b","c,d"', ["a,b", "c,d"]),
++        ('"He said ""hello"", then left",42', ['He said "hello", then left', "42"]),
++        ('""""', ['"']),
++        ("", [""]),
++        ("a,,b", ["a", "", "b"]),
++        ("a,", ["a", ""]),
++        (",a", ["", "a"]),
++        (",,", ["", "", ""]),
++        ('""', [""]),
++        ('"",a,"",', ["", "a", "", ""]),
++        (' a ," b "', [" a ", " b "]),
++    ],
++)
++def test_csv_field_rules(line, expected):
++    assert split_fields(line) == expected

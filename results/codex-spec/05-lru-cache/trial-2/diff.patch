@@ -1,0 +1,119 @@
+diff --git a/lru.py b/lru.py
+index 72355d1..47a040d 100644
+--- a/lru.py
++++ b/lru.py
+@@ -13,14 +13,22 @@ class LRUCache:
+     """
+ 
+     def __init__(self, capacity: int):
++        if capacity < 1:
++            raise ValueError("capacity must be at least 1")
+         self.capacity = capacity
+         self._data = OrderedDict()
+ 
+     def get(self, key):
+-        return self._data.get(key)
++        try:
++            value = self._data[key]
++        except KeyError:
++            return None
++        self._data.move_to_end(key)
++        return value
+ 
+     def put(self, key, value):
+         self._data[key] = value
++        self._data.move_to_end(key)
+         if len(self._data) > self.capacity:
+             self._data.popitem(last=False)
+ 
+diff --git a/tests/test_contract.py b/tests/test_contract.py
+new file mode 100644
+index 0000000..d5b8bda
+--- /dev/null
++++ b/tests/test_contract.py
+@@ -0,0 +1,85 @@
++import pytest
++
++from lru import LRUCache
++
++
++@pytest.mark.parametrize("capacity", [0, -1, -10])
++def test_capacity_below_one_is_rejected(capacity):
++    with pytest.raises(ValueError):
++        LRUCache(capacity)
++
++
++def test_insertion_evicts_the_least_recently_used_key():
++    cache = LRUCache(2)
++    assert len(cache) == 0
++    cache.put("a", 1)
++    assert len(cache) == 1
++    cache.put("b", 2)
++    assert len(cache) == 2
++    cache.put("c", 3)
++
++    assert len(cache) == 2
++    assert cache.get("a") is None
++    assert cache.get("b") == 2
++    assert cache.get("c") == 3
++
++
++@pytest.mark.parametrize("updated_value", [1, 10])
++def test_update_refreshes_key_without_increasing_size(updated_value):
++    cache = LRUCache(2)
++    cache.put("a", 1)
++    cache.put("b", 2)
++    cache.put("a", updated_value)
++
++    assert len(cache) == 2
++    # Check eviction before reading the updated key, so get cannot refresh it.
++    cache.put("c", 3)
++    assert len(cache) == 2
++    assert cache.get("b") is None
++    assert cache.get("a") == updated_value
++    assert cache.get("c") == 3
++
++
++@pytest.mark.parametrize("value", [None, False, 0, "", [], {}])
++def test_get_refreshes_keys_with_falsy_values(value):
++    cache = LRUCache(2)
++    cache.put("a", value)
++    cache.put("b", 2)
++
++    assert cache.get("a") is value
++    cache.put("c", 3)
++
++    assert len(cache) == 2
++    assert cache.get("b") is None
++    assert cache.get("a") is value
++    assert cache.get("c") == 3
++
++
++def test_missing_get_does_not_insert_or_change_eviction_order():
++    cache = LRUCache(2)
++    assert cache.get("missing") is None
++    assert len(cache) == 0
++    cache.put("a", 1)
++    cache.put("b", 2)
++    assert cache.get("a") == 1
++
++    assert cache.get("missing") is None
++    assert len(cache) == 2
++    cache.put("c", 3)
++
++    assert cache.get("b") is None
++    assert cache.get("a") == 1
++    assert cache.get("c") == 3
++
++
++def test_capacity_one_supports_updates_and_eviction():
++    cache = LRUCache(1)
++    cache.put("a", 1)
++    cache.put("a", 2)
++    assert len(cache) == 1
++    assert cache.get("a") == 2
++
++    cache.put("b", 3)
++    assert len(cache) == 1
++    assert cache.get("a") is None
++    assert cache.get("b") == 3

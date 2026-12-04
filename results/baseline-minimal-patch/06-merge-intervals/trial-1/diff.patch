@@ -1,0 +1,12 @@
+diff --git a/intervals.py b/intervals.py
+index 8c7ac9e..d5154b3 100644
+--- a/intervals.py
++++ b/intervals.py
+@@ -7,6 +7,7 @@ def merge_intervals(intervals: list[list[int]]) -> list[list[int]]:
+     - An interval inside another is absorbed by it.
+     - The input list, and the pairs in it, are not modified.
+     """
++    intervals.sort()
+     result = []
+     for start, end in intervals:
+         if result and start < result[-1][1]:

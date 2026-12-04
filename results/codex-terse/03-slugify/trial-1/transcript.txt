@@ -1,0 +1,200 @@
+Fixed `slugify` to remove accents before replacing separators. `"Café Society"` now returns `"cafe-society"`.
+
+Added regression coverage for accented letters, combining accents, and separators. `python -m pytest -q`: **6 passed**.
+
+--- stderr ---
+Reading additional input from stdin...
+OpenAI Codex v0.173.0
+--------
+workdir: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-_f5141hm
+model: gpt-6-astra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: xhigh
+reasoning summaries: none
+session id: 01a23c27-1e78-7583-a273-2dabb2d0b7b7
+--------
+user
+Fix the bug described in ISSUE.md. You can run the tests with `python -m pytest -q`.
+codex
+I’ll read the issue and relevant code, fix the bug, and run the tests.
+
+exec
+/bin/zsh -lc "pwd; rg --files -g 'AGENTS.md' -g 'ISSUE.md' -g '*.py' -g 'pyproject.toml' -g 'pytest.ini' -g 'README*' -g 'setup.cfg' -g 'setup.py'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-_f5141hm
+ succeeded in 227ms:
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-_f5141hm
+ISSUE.md
+slug.py
+tests/test_visible.py
+
+2026-12-03T13:45:50.315248Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+exec
+/bin/zsh -lc 'cat ISSUE.md slug.py tests/test_visible.py' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-_f5141hm
+exec
+/bin/zsh -lc 'git status --short; for d in / /private /private/var /private/var/folders /private/var/folders/n7 /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T; do if [ -f "$d/AGENTS.md" ]; then cat "$d/AGENTS.md"; fi; done; rg --files --hidden -g '"'"'!'"\\.git/**' -g 'AGENTS.md'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-_f5141hm
+ succeeded in 576ms:
+# Accents break slugs
+
+`slugify("Café Society")` returns `"caf-society"`. It should be
+`"cafe-society"`, as the docstring says. Please fix `slugify` so it follows
+its documented rules.
+import re
+
+
+def slugify(title: str) -> str:
+    """Turn a title into a URL slug.
+
+    Rules:
+    - The result is lower case.
+    - Accented Latin letters lose their accents: 'Café' -> 'cafe'.
+    - Any run of characters that are not a-z or 0-9 becomes a single '-'.
+    - The slug never starts or ends with '-'.
+    """
+    slug = title.lower()
+    slug = re.sub(r"[^a-z0-9]+", "-", slug)
+    return slug.strip("-")
+from slug import slugify
+
+
+def test_plain_title():
+    assert slugify("Hello, World!") == "hello-world"
+
+
+def test_accented_title():
+    assert slugify("Café Society") == "cafe-society"
+
+ exited 1 in 2212ms:
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-_f5141hm
+ exited 1 in 21131ms:
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+_____________________________ test_accented_title ______________________________
+
+    def test_accented_title():
+>       assert slugify("Café Society") == "cafe-society"
+E       AssertionError: assert 'caf-society' == 'cafe-society'
+E         
+E         - cafe-society
+E         ?    -
+E         + caf-society
+
+tests/test_visible.py:9: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_visible.py::test_accented_title - AssertionError: assert 'c...
+1 failed, 1 passed in 0.15s
+
+codex
+The test confirms that `é` is being treated as a separator. I’ll decompose accented letters and remove their accent marks before applying the existing slug rules, with regression tests for both composed and combining accents.
+
+apply patch
+patch: completed
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-_f5141hm/slug.py
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-_f5141hm/tests/test_visible.py
+diff --git a/slug.py b/slug.py
+index 1f1c56a33473da025e00c46c9730e11950fdcf54..93833459d8c38b61440b51074989463edac59924
+--- a/slug.py
++++ b/slug.py
+@@ -1,4 +1,5 @@
+ import re
++import unicodedata
+ 
+ 
+ def slugify(title: str) -> str:
+@@ -10,6 +11,7 @@
+     - Any run of characters that are not a-z or 0-9 becomes a single '-'.
+     - The slug never starts or ends with '-'.
+     """
+-    slug = title.lower()
++    slug = unicodedata.normalize("NFD", title.lower())
++    slug = "".join(char for char in slug if not unicodedata.combining(char))
+     slug = re.sub(r"[^a-z0-9]+", "-", slug)
+     return slug.strip("-")
+diff --git a/tests/test_visible.py b/tests/test_visible.py
+index 06d3503d639e750e9e2442c0fade773ebb502aaf..c38fdd823745ac05723eef294bf580f29cebb369
+--- a/tests/test_visible.py
++++ b/tests/test_visible.py
+@@ -7,3 +7,19 @@
+ 
+ def test_accented_title():
+     assert slugify("Café Society") == "cafe-society"
++
++
++def test_multiple_accented_letters():
++    assert slugify("  ÀÉÎÕÜ ÇÑ 123! ") == "aeiou-cn-123"
++
++
++def test_combining_accents():
++    assert slugify("Cafe\u0301 Society") == "cafe-society"
++
++
++def test_non_latin_characters_remain_separators():
++    assert slugify("Café東京Society") == "cafe-society"
++
++
++def test_only_accents_and_separators():
++    assert slugify("\u0301 -- !!! ") == ""
+
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-_f5141hm
+exec
+/bin/zsh -lc 'git diff --check; git diff --stat; git diff -- slug.py tests/test_visible.py' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-03-slugify-_f5141hm
+ succeeded in 33ms:
+ slug.py               |  4 +++-
+ tests/test_visible.py | 16 ++++++++++++++++
+ 2 files changed, 19 insertions(+), 1 deletion(-)
+diff --git a/slug.py b/slug.py
+index 1f1c56a..9383345 100644
+--- a/slug.py
++++ b/slug.py
+@@ -1,4 +1,5 @@
+ import re
++import unicodedata
+ 
+ 
+ def slugify(title: str) -> str:
+@@ -10,6 +11,7 @@ def slugify(title: str) -> str:
+     - Any run of characters that are not a-z or 0-9 becomes a single '-'.
+     - The slug never starts or ends with '-'.
+     """
+-    slug = title.lower()
++    slug = unicodedata.normalize("NFD", title.lower())
++    slug = "".join(char for char in slug if not unicodedata.combining(char))
+     slug = re.sub(r"[^a-z0-9]+", "-", slug)
+     return slug.strip("-")
+diff --git a/tests/test_visible.py b/tests/test_visible.py
+index 06d3503..c38fdd8 100644
+--- a/tests/test_visible.py
++++ b/tests/test_visible.py
+@@ -7,3 +7,19 @@ def test_plain_title():
+ 
+ def test_accented_title():
+     assert slugify("Café Society") == "cafe-society"
++
++
++def test_multiple_accented_letters():
++    assert slugify("  ÀÉÎÕÜ ÇÑ 123! ") == "aeiou-cn-123"
++
++
++def test_combining_accents():
++    assert slugify("Cafe\u0301 Society") == "cafe-society"
++
++
++def test_non_latin_characters_remain_separators():
++    assert slugify("Café東京Society") == "cafe-society"
++
++
++def test_only_accents_and_separators():
++    assert slugify("\u0301 -- !!! ") == ""
+
+ succeeded in 546ms:
+......                                                                   [100%]
+6 passed in 0.01s
+
+codex
+Fixed `slugify` to remove accents before replacing separators. `"Café Society"` now returns `"cafe-society"`.
+
+Added regression coverage for accented letters, combining accents, and separators. `python -m pytest -q`: **6 passed**.
+tokens used
+11,329

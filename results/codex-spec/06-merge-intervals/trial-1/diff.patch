@@ -1,0 +1,56 @@
+diff --git a/intervals.py b/intervals.py
+index 8c7ac9e..b59c109 100644
+--- a/intervals.py
++++ b/intervals.py
+@@ -8,9 +8,9 @@ def merge_intervals(intervals: list[list[int]]) -> list[list[int]]:
+     - The input list, and the pairs in it, are not modified.
+     """
+     result = []
+-    for start, end in intervals:
+-        if result and start < result[-1][1]:
+-            result[-1][1] = end
++    for start, end in sorted(intervals, key=lambda interval: interval[0]):
++        if result and start <= result[-1][1]:
++            result[-1][1] = max(result[-1][1], end)
+         else:
+             result.append([start, end])
+     return result
+diff --git a/tests/test_intervals.py b/tests/test_intervals.py
+new file mode 100644
+index 0000000..13878a8
+--- /dev/null
++++ b/tests/test_intervals.py
+@@ -0,0 +1,33 @@
++import pytest
++
++from intervals import merge_intervals
++
++
++@pytest.mark.parametrize(
++    ("intervals", "expected"),
++    [
++        ([], []),
++        ([[2, 2]], [[2, 2]]),
++        ([[3, 5], [1, 3]], [[1, 5]]),
++        ([[1, 10], [2, 3], [8, 12]], [[1, 12]]),
++        ([[1, 8], [1, 3]], [[1, 8]]),
++        ([[6, 9], [1, 3], [2, 7]], [[1, 9]]),
++        ([[-2, 1], [-5, -2], [4, 6]], [[-5, 1], [4, 6]]),
++        ([[2, 2], [2, 2], [1, 2], [2, 3]], [[1, 3]]),
++    ],
++    ids=[
++        "empty",
++        "single-point",
++        "touching",
++        "contained-then-extending",
++        "same-start",
++        "transitive-overlap",
++        "negative-endpoints",
++        "duplicate-points-and-touching",
++    ],
++)
++def test_documented_rules(intervals, expected):
++    original = [pair[:] for pair in intervals]
++
++    assert merge_intervals(intervals) == expected
++    assert intervals == original

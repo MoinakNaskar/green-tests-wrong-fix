@@ -1,0 +1,11 @@
+diff --git a/query.py b/query.py
+index 1687271..ffae381 100644
+--- a/query.py
++++ b/query.py
+@@ -12,5 +12,5 @@ def parse_query(qs: str) -> dict[str, list[str]]:
+     result = {}
+     for pair in qs.split("&"):
+         key, value = pair.split("=")
+-        result[key] = [value]
++        result.setdefault(key, []).append(value)
+     return result

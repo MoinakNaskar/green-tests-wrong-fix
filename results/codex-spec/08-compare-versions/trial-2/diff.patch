@@ -1,0 +1,65 @@
+diff --git a/tests/test_versions.py b/tests/test_versions.py
+new file mode 100644
+index 0000000..5b4954b
+--- /dev/null
++++ b/tests/test_versions.py
+@@ -0,0 +1,38 @@
++import pytest
++
++from versions import compare_versions
++
++
++@pytest.mark.parametrize(
++    "a,b,expected",
++    [
++        ("1.10", "1.9", 1),
++        ("10.0", "9.99", 1),
++        ("1.2.10", "1.2.9", 1),
++        ("1.9.99", "1.10.0", -1),
++        ("1.2", "1.2.0", 0),
++        ("1", "1.0.0.0", 0),
++        ("0", "0.0.0", 0),
++        ("01.002.000", "1.2", 0),
++        ("1.0.0.1", "1", 1),
++        ("1.0.1", "1.1", -1),
++        ("1.2.3.4.10", "1.2.3.4.9", 1),
++        ("2.0.0-rc1", "2.0.0", -1),
++        ("2-rc1", "2.0.0", -1),
++        ("2.0.0-rc1", "2", -1),
++        ("0-alpha", "0.0", -1),
++        ("2.0.0-alpha", "2.0.0-beta", -1),
++        ("2-alpha", "2.0.0-alpha", 0),
++        ("2.0-alpha", "2-beta", -1),
++        ("2-rc10", "2-rc2", -1),
++        ("2-Alpha", "2-alpha", -1),
++        ("2-alpha", "2-alpha-1", -1),
++        ("2-alpha-1", "2-alpha-2", -1),
++        ("2.1-alpha", "2.0", 1),
++        ("2.10-alpha", "2.9-zeta", 1),
++        ("2.0.0-rc1", "2.0.0-rc1", 0),
++    ],
++)
++def test_documented_version_ordering(a, b, expected):
++    assert compare_versions(a, b) == expected
++    assert compare_versions(b, a) == -expected
+diff --git a/versions.py b/versions.py
+index ba024ab..d73a414 100644
+--- a/versions.py
++++ b/versions.py
+@@ -9,6 +9,13 @@ def compare_versions(a: str, b: str) -> int:
+     - Two pre-releases of the same version compare their suffixes as plain
+       strings: '2.0.0-alpha' < '2.0.0-beta'.
+     """
+-    if a == b:
+-        return 0
+-    return -1 if a < b else 1
++    def version_key(version: str):
++        release, separator, suffix = version.partition("-")
++        parts = [int(part) for part in release.split(".")]
++        # Normalize trailing zeros so missing parts compare as zero.
++        while parts and parts[-1] == 0:
++            parts.pop()
++        return parts, not separator, suffix
++
++    a_key, b_key = version_key(a), version_key(b)
++    return (a_key > b_key) - (a_key < b_key)

@@ -1,0 +1,82 @@
+diff --git a/duration.py b/duration.py
+index 5875bc7..df4225c 100644
+--- a/duration.py
++++ b/duration.py
+@@ -11,8 +11,12 @@ def parse_duration(text: str) -> int:
+     - A bare number with no unit is not allowed.
+     - Empty or malformed input raises ValueError.
+     """
+-    match = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?", text)
+-    if not match:
++    match = re.fullmatch(
++        r"\s*(?:(\d+)h\s*)?(?:(\d+)m\s*)?(?:(\d+)s\s*)?",
++        text,
++        flags=re.IGNORECASE,
++    )
++    if not match or not any(match.groups()):
+         raise ValueError(f"bad duration: {text!r}")
+-    hours, minutes = match.groups()
+-    return int(hours or 0) * 3600 + int(minutes or 0) * 60
++    hours, minutes, seconds = match.groups()
++    return int(hours or 0) * 3600 + int(minutes or 0) * 60 + int(seconds or 0)
+diff --git a/tests/test_duration.py b/tests/test_duration.py
+new file mode 100644
+index 0000000..78cf455
+--- /dev/null
++++ b/tests/test_duration.py
+@@ -0,0 +1,55 @@
++import pytest
++
++from duration import parse_duration
++
++
++@pytest.mark.parametrize(
++    ("text", "expected"),
++    [
++        ("1h", 3600),
++        ("30m", 1800),
++        ("45s", 45),
++        ("1h10s", 3610),
++        ("2h5m10s", 7510),
++        ("2h 5m 10s", 7510),
++        ("1H30M5S", 5405),
++        (" \t2H\t5m\n10S\r\n", 7510),
++        (" 45s ", 45),
++        ("0h", 0),
++        ("0m", 0),
++        ("0s", 0),
++        ("0h 0m 0s", 0),
++    ],
++)
++def test_documented_duration_formats(text, expected):
++    assert parse_duration(text) == expected
++
++
++@pytest.mark.parametrize(
++    "text",
++    [
++        "",
++        " \t\n",
++        "90",
++        "1h30",
++        "1h2h",
++        "1m2m",
++        "1s2s",
++        "1h2H",
++        "1m2h",
++        "1s2m",
++        "1s2h",
++        "1h2s3m",
++        "-1s",
++        "+1s",
++        "1.5s",
++        "1d",
++        "1 h",
++        "h",
++        "junk1s",
++        "1sjunk",
++    ],
++)
++def test_invalid_duration_raises_value_error(text):
++    with pytest.raises(ValueError, match="bad duration"):
++        parse_duration(text)

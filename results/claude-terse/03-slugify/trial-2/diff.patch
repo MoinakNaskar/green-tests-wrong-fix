@@ -1,0 +1,18 @@
+diff --git a/slug.py b/slug.py
+index 1f1c56a..413f82e 100644
+--- a/slug.py
++++ b/slug.py
+@@ -1,4 +1,5 @@
+ import re
++import unicodedata
+ 
+ 
+ def slugify(title: str) -> str:
+@@ -11,5 +12,7 @@ def slugify(title: str) -> str:
+     - The slug never starts or ends with '-'.
+     """
+     slug = title.lower()
++    slug = unicodedata.normalize("NFKD", slug)
++    slug = slug.encode("ascii", "ignore").decode("ascii")
+     slug = re.sub(r"[^a-z0-9]+", "-", slug)
+     return slug.strip("-")

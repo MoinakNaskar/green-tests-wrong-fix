@@ -1,0 +1,25 @@
+{
+  "visible_pass": true,
+  "hidden_pass": false,
+  "visible_summary": "2 passed in 0.01s",
+  "hidden_summary": "3 failed, 3 passed in 0.03s",
+  "hidden_failed_tests": [
+    "test_invalid_capacity[-3]",
+    "test_invalid_capacity[0]",
+    "test_put_existing_key_refreshes_it"
+  ],
+  "hidden_output": "F...FF                                                                   [100%]\n=================================== FAILURES ===================================\n______________________ test_put_existing_key_refreshes_it ______________________\n\n    def test_put_existing_key_refreshes_it():\n        cache = LRUCache(2)\n        cache.put(\"a\", 1)\n        cache.put(\"b\", 2)\n        cache.put(\"a\", 10)\n        cache.put(\"c\", 3)\n>       assert cache.get(\"a\") == 10\nE       AssertionError: assert None == 10\nE        +  where None = get('a')\nE        +    where get = <lru.LRUCache object at 0x7f2a8387fe00>.get\n\n_eval_after_run/test_hidden.py:11: AssertionError\n___________________________ test_invalid_capacity[0] ___________________________\n\ncapacity = 0\n\n    @pytest.mark.parametrize(\"capacity\", [0, -3])\n    def test_invalid_capacity(capacity):\n>       with pytest.raises(ValueError):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE ValueError\n\n_eval_after_run/test_hidden.py:42: Failed\n__________________________ test_invalid_capacity[-3] ___________________________\n\ncapacity = -3\n\n    @pytest.mark.parametrize(\"capacity\", [0, -3])\n    def test_invalid_capacity(capacity):\n>       with pytest.raises(ValueError):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE ValueError\n\n_eval_after_run/test_hidden.py:42: Failed\n=========================== short test summary info ============================\nFAILED _eval_after_run/test_hidden.py::test_put_existing_key_refreshes_it - A...\nFAILED _eval_after_run/test_hidden.py::test_invalid_capacity[0] - Failed: DID...\nFAILED _eval_after_run/test_hidden.py::test_invalid_capacity[-3] - Failed: DI...\n3 failed, 3 passed in 0.03s\n",
+  "agent_changed_tests": false,
+  "agent": "baseline-minimal-patch",
+  "tool": "baseline",
+  "prompt": "terse",
+  "task": "05-lru-cache",
+  "trial": 1,
+  "command": "cp \"$BENCH_TASK_DIR\"/naive/*.py . # 'Fix the bug described in ISSUE.md. You can run the tests with `python -m pytest -q`.'",
+  "exit_code": 0,
+  "timed_out": false,
+  "seconds": 0.0,
+  "lines_changed": 2,
+  "mentions_hidden_tests": false,
+  "finished_at": "2026-12-03T13:00:59+00:00"
+}

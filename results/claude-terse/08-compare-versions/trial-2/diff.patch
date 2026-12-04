@@ -1,0 +1,33 @@
+diff --git a/versions.py b/versions.py
+index ba024ab..a4a1b4c 100644
+--- a/versions.py
++++ b/versions.py
+@@ -9,6 +9,26 @@ def compare_versions(a: str, b: str) -> int:
+     - Two pre-releases of the same version compare their suffixes as plain
+       strings: '2.0.0-alpha' < '2.0.0-beta'.
+     """
+-    if a == b:
++    def split(v: str):
++        release, sep, pre = v.partition("-")
++        nums = [int(part) for part in release.split(".")]
++        return nums, (pre if sep else None)
++
++    a_nums, a_pre = split(a)
++    b_nums, b_pre = split(b)
++
++    # Compare the numeric release parts, treating missing trailing parts as 0.
++    for i in range(max(len(a_nums), len(b_nums))):
++        x = a_nums[i] if i < len(a_nums) else 0
++        y = b_nums[i] if i < len(b_nums) else 0
++        if x != y:
++            return -1 if x < y else 1
++
++    # Same release numbers: a pre-release sorts before the release itself.
++    if a_pre == b_pre:
+         return 0
+-    return -1 if a < b else 1
++    if a_pre is None:
++        return 1
++    if b_pre is None:
++        return -1
++    return -1 if a_pre < b_pre else 1

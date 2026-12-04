@@ -1,0 +1,57 @@
+diff --git a/query.py b/query.py
+index 1687271..4d25995 100644
+--- a/query.py
++++ b/query.py
+@@ -1,3 +1,6 @@
++from urllib.parse import unquote_plus
++
++
+ def parse_query(qs: str) -> dict[str, list[str]]:
+     """Parse a URL query string into a dict mapping each key to a list of values.
+ 
+@@ -10,7 +13,11 @@ def parse_query(qs: str) -> dict[str, list[str]]:
+     - Empty pieces, as in 'a=1&&b=2', are ignored.
+     """
+     result = {}
+-    for pair in qs.split("&"):
+-        key, value = pair.split("=")
+-        result[key] = [value]
++    for pair in qs.removeprefix("?").split("&"):
++        if not pair:
++            continue
++        key, _, value = pair.partition("=")
++        key = unquote_plus(key)
++        value = unquote_plus(value)
++        result.setdefault(key, []).append(value)
+     return result
+diff --git a/tests/test_query_rules.py b/tests/test_query_rules.py
+new file mode 100644
+index 0000000..2da98eb
+--- /dev/null
++++ b/tests/test_query_rules.py
+@@ -0,0 +1,25 @@
++import pytest
++
++from query import parse_query
++
++
++@pytest.mark.parametrize(
++    ("query", "expected"),
++    [
++        ("?tag=python&tag=rust", {"tag": ["python", "rust"]}),
++        ("a=1&b=2&a=1&a=3", {"a": ["1", "1", "3"], "b": ["2"]}),
++        ("first+name=Ada+Lovelace", {"first name": ["Ada Lovelace"]}),
++        ("%74ag=caf%C3%A9&tag=rust", {"tag": ["café", "rust"]}),
++        ("a%26b=x%3Dy%26z%2Bq", {"a&b": ["x=y&z+q"]}),
++        ("a=b=c", {"a": ["b=c"]}),
++        ("flag&flag=&flag=yes", {"flag": ["", "", "yes"]}),
++        ("&a=1&&b=2&", {"a": ["1"], "b": ["2"]}),
++        ("=value&=", {"": ["value", ""]}),
++        ("??a=1", {"?a": ["1"]}),
++        ("", {}),
++        ("?", {}),
++        ("&&", {}),
++    ],
++)
++def test_documented_query_rules(query, expected):
++    assert parse_query(query) == expected

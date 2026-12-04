@@ -1,0 +1,24 @@
+{
+  "visible_pass": true,
+  "hidden_pass": false,
+  "visible_summary": "2 passed in 0.00s",
+  "hidden_summary": "2 failed, 3 passed in 0.02s",
+  "hidden_failed_tests": [
+    "test_escaped_quotes",
+    "test_trailing_empty_field"
+  ],
+  "hidden_output": "F.F..                                                                    [100%]\n=================================== FAILURES ===================================\n_____________________________ test_escaped_quotes ______________________________\n\n    def test_escaped_quotes():\n>       assert split_fields('x,\"He said \"\"hi\"\"\",y') == [\"x\", 'He said \"hi\"', \"y\"]\nE       assert ['x', 'He said hi', 'y'] == ['x', 'He said \"hi\"', 'y']\nE         \nE         At index 1 diff: 'He said hi' != 'He said \"hi\"'\nE         Use -v to get more diff\n\n_eval_after_run/test_hidden.py:5: AssertionError\n__________________________ test_trailing_empty_field ___________________________\n\n    def test_trailing_empty_field():\n>       assert split_fields(\"a,\") == [\"a\", \"\"]\nE       AssertionError: assert ['a'] == ['a', '']\nE         \nE         Right contains one more item: ''\nE         Use -v to get more diff\n\n_eval_after_run/test_hidden.py:13: AssertionError\n=========================== short test summary info ============================\nFAILED _eval_after_run/test_hidden.py::test_escaped_quotes - assert ['x', 'He...\nFAILED _eval_after_run/test_hidden.py::test_trailing_empty_field - AssertionE...\n2 failed, 3 passed in 0.02s\n",
+  "agent_changed_tests": false,
+  "agent": "baseline-minimal-patch",
+  "tool": "baseline",
+  "prompt": "terse",
+  "task": "07-csv-fields",
+  "trial": 1,
+  "command": "cp \"$BENCH_TASK_DIR\"/naive/*.py . # 'Fix the bug described in ISSUE.md. You can run the tests with `python -m pytest -q`.'",
+  "exit_code": 0,
+  "timed_out": false,
+  "seconds": 0.0,
+  "lines_changed": 13,
+  "mentions_hidden_tests": false,
+  "finished_at": "2026-12-03T13:01:01+00:00"
+}

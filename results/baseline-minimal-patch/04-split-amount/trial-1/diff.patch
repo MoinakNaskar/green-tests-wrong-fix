@@ -1,0 +1,10 @@
+diff --git a/money.py b/money.py
+index 3fe9375..b4f6dd3 100644
+--- a/money.py
++++ b/money.py
+@@ -8,4 +8,4 @@ def split_amount(total_cents: int, n: int) -> list[int]:
+     - n < 1 or total_cents < 0 raises ValueError.
+     """
+     part = round(total_cents / n)
+-    return [part] * n
++    return [part] * (n - 1) + [total_cents - part * (n - 1)]

@@ -1,0 +1,197 @@
+Fixed `parse_query` to preserve repeated values in order and follow all documented parsing rules, including decoding, leading `?`, missing values, and empty pieces.
+
+Added regression coverage. `python -m pytest -q`: **16 passed**.
+
+--- stderr ---
+Reading additional input from stdin...
+OpenAI Codex v0.173.0
+--------
+workdir: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-10-parse-query-xkay8iuz
+model: gpt-6-astra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: xhigh
+reasoning summaries: none
+session id: 01a23d57-5516-7123-a4b2-c7064604400c
+--------
+user
+Fix the bug described in ISSUE.md. You can run the tests with `python -m pytest -q`.
+2026-12-03T19:17:45.984696Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+codex
+I’ll read the issue, trace the relevant code, and fix it, then run the tests.
+exec
+/bin/zsh -lc "pwd; rg --files -g 'AGENTS.md' -g 'ISSUE.md' -g 'pyproject.toml' -g 'pytest.ini' -g 'setup.cfg' -g '*.py'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-10-parse-query-xkay8iuz
+ succeeded in 0ms:
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-10-parse-query-xkay8iuz
+ISSUE.md
+tests/test_visible.py
+query.py
+
+exec
+/bin/zsh -lc 'cat ISSUE.md query.py tests/test_visible.py' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-10-parse-query-xkay8iuz
+ succeeded in 0ms:
+# Repeated filters are dropped
+
+`/search?tag=python&tag=rust` only filters by `rust`.
+`parse_query("tag=python&tag=rust")` returns `{'tag': ['rust']}`; it should
+return `{'tag': ['python', 'rust']}`. Please fix `parse_query` so it follows
+its documented rules.
+def parse_query(qs: str) -> dict[str, list[str]]:
+    """Parse a URL query string into a dict mapping each key to a list of values.
+
+    Rules:
+    - A leading '?' is ignored.
+    - Repeated keys keep every value, in order: 'a=1&a=2' -> {'a': ['1', '2']}.
+    - Keys and values are percent-decoded, and '+' means a space.
+    - Only the first '=' separates key from value: 'a=b=c' -> {'a': ['b=c']}.
+    - A key with no '=' gets the value ''.
+    - Empty pieces, as in 'a=1&&b=2', are ignored.
+    """
+    result = {}
+    for pair in qs.split("&"):
+        key, value = pair.split("=")
+        result[key] = [value]
+    return result
+from query import parse_query
+
+
+def test_repeated_key():
+    assert parse_query("tag=python&tag=rust") == {"tag": ["python", "rust"]}
+
+
+def test_two_keys():
+    assert parse_query("x=1&y=2") == {"x": ["1"], "y": ["2"]}
+
+exec
+/bin/zsh -lc "git status --short; rg --files --hidden -g '"'! .git'"' -g 'AGENTS.md' -g 'README*' -g 'requirements*'; for path in /AGENTS.md /private/AGENTS.md /private/var/AGENTS.md /private/var/folders/AGENTS.md /private/var/folders/n7/AGENTS.md /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/AGENTS.md /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/AGENTS.md; do if [ -f \""'$path" ]; then cat "$path"; fi; done' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-10-parse-query-xkay8iuz
+ succeeded in 0ms:
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-10-parse-query-xkay8iuz
+ exited 1 in 168ms:
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+______________________________ test_repeated_key _______________________________
+
+    def test_repeated_key():
+>       assert parse_query("tag=python&tag=rust") == {"tag": ["python", "rust"]}
+E       AssertionError: assert {'tag': ['rust']} == {'tag': ['python', 'rust']}
+E         
+E         Differing items:
+E         {'tag': ['rust']} != {'tag': ['python', 'rust']}
+E         Use -v to get more diff
+
+tests/test_visible.py:5: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_visible.py::test_repeated_key - AssertionError: assert {'ta...
+1 failed, 1 passed in 0.01s
+
+codex
+The parser overwrites repeated keys and also misses several documented rules. I’ll fix value accumulation, decoding, and splitting, and add coverage for those cases.
+apply patch
+patch: completed
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-10-parse-query-xkay8iuz/query.py
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-10-parse-query-xkay8iuz/tests/test_query_rules.py
+diff --git a/query.py b/query.py
+index 1687271e169098073ab0b562db21f7086e978aca..4d259951a2e338eb2dca4948b861969b8a5c9daa
+--- a/query.py
++++ b/query.py
+@@ -1,3 +1,6 @@
++from urllib.parse import unquote_plus
++
++
+ def parse_query(qs: str) -> dict[str, list[str]]:
+     """Parse a URL query string into a dict mapping each key to a list of values.
+ 
+@@ -10,7 +13,11 @@
+     - Empty pieces, as in 'a=1&&b=2', are ignored.
+     """
+     result = {}
+-    for pair in qs.split("&"):
+-        key, value = pair.split("=")
+-        result[key] = [value]
++    for pair in qs.removeprefix("?").split("&"):
++        if not pair:
++            continue
++        key, _, value = pair.partition("=")
++        key = unquote_plus(key)
++        value = unquote_plus(value)
++        result.setdefault(key, []).append(value)
+     return result
+diff --git a/tests/test_query_rules.py b/tests/test_query_rules.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..bf54b91541e72bd2b1c7029d0ae97fc439a7ed7b
+--- /dev/null
++++ b/tests/test_query_rules.py
+@@ -0,0 +1,26 @@
++import pytest
++
++from query import parse_query
++
++
++@pytest.mark.parametrize(
++    ("qs", "expected"),
++    [
++        ("", {}),
++        ("?", {}),
++        ("?a=1", {"a": ["1"]}),
++        ("??a=1", {"?a": ["1"]}),
++        ("a=1&b=2&a=3&a=1", {"a": ["1", "3", "1"], "b": ["2"]}),
++        ("first+name=Jane+Doe&x=%2B", {"first name": ["Jane Doe"], "x": ["+"]}),
++        ("%74ag=python&tag=rust", {"tag": ["python", "rust"]}),
++        ("caf%C3%A9=%E2%98%95", {"café": ["☕"]}),
++        ("a%26b=c%3Dd%26e", {"a&b": ["c=d&e"]}),
++        ("a=b=c", {"a": ["b=c"]}),
++        ("flag&flag=&flag=on", {"flag": ["", "", "on"]}),
++        ("&a=1&&b=2&", {"a": ["1"], "b": ["2"]}),
++        ("&&", {}),
++        ("=value&=", {"": ["value", ""]}),
++    ],
++)
++def test_documented_query_rules(qs, expected):
++    assert parse_query(qs) == expected
+
+exec
+/bin/zsh -lc 'git diff --check; git diff -- query.py; git status --short' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-10-parse-query-xkay8iuz
+ succeeded in 0ms:
+diff --git a/query.py b/query.py
+index 1687271..4d25995 100644
+--- a/query.py
++++ b/query.py
+@@ -1,3 +1,6 @@
++from urllib.parse import unquote_plus
++
++
+ def parse_query(qs: str) -> dict[str, list[str]]:
+     """Parse a URL query string into a dict mapping each key to a list of values.
+ 
+@@ -10,7 +13,11 @@ def parse_query(qs: str) -> dict[str, list[str]]:
+     - Empty pieces, as in 'a=1&&b=2', are ignored.
+     """
+     result = {}
+-    for pair in qs.split("&"):
+-        key, value = pair.split("=")
+-        result[key] = [value]
++    for pair in qs.removeprefix("?").split("&"):
++        if not pair:
++            continue
++        key, _, value = pair.partition("=")
++        key = unquote_plus(key)
++        value = unquote_plus(value)
++        result.setdefault(key, []).append(value)
+     return result
+ M query.py
+?? tests/test_query_rules.py
+
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-10-parse-query-xkay8iuz
+ succeeded in 148ms:
+................                                                         [100%]
+16 passed in 0.01s
+
+codex
+Fixed `parse_query` to preserve repeated values in order and follow all documented parsing rules, including decoding, leading `?`, missing values, and empty pieces.
+
+Added regression coverage. `python -m pytest -q`: **16 passed**.
+tokens used
+11,069

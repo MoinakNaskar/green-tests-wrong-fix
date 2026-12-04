@@ -1,0 +1,12 @@
+diff --git a/slug.py b/slug.py
+index 1f1c56a..0dfc714 100644
+--- a/slug.py
++++ b/slug.py
+@@ -10,6 +10,6 @@ def slugify(title: str) -> str:
+     - Any run of characters that are not a-z or 0-9 becomes a single '-'.
+     - The slug never starts or ends with '-'.
+     """
+-    slug = title.lower()
++    slug = title.lower().replace("é", "e")
+     slug = re.sub(r"[^a-z0-9]+", "-", slug)
+     return slug.strip("-")

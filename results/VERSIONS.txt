@@ -1,0 +1,6 @@
+Date: 2026-12-03 to 2026-12-04
+Machine: macOS 26.2 arm64
+Python: 3.14.6
+pytest: 9.0.3
+Claude Code: 2.1.197 (Claude Code), Claude Pro subscription, default model (claude-opus-4-8 main, claude-haiku-4-5 helper, per transcripts)
+Codex CLI: 0.173.0 (codex-cli), ChatGPT sign-in, default model (gpt-6-astra, reasoning effort xhigh per its config)

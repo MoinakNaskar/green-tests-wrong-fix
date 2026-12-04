@@ -1,0 +1,195 @@
+Fixed `split_fields` using Python’s CSV reader. It now handles quoted commas, escaped double quotes, wrapping-quote removal, and empty fields.
+
+Added regression tests covering every docstring rule.
+
+Validation: `python -m pytest -q` — **20 passed**.
+
+--- stderr ---
+Reading additional input from stdin...
+OpenAI Codex v0.173.0
+--------
+workdir: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-07-csv-fields-qubiql9h
+model: gpt-6-astra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: xhigh
+reasoning summaries: none
+session id: 01a23c33-81d7-7d23-9bb1-262b32c99c55
+--------
+user
+Fix the bug described in ISSUE.md. Make sure the function meets every rule in its docstring, not only the reported case. You can run the tests with `python -m pytest -q`.
+2026-12-03T13:58:59.297262Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+2026-12-03T13:58:59.822153Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+codex
+I’ll read the issue and function contract, fix the parser, and run the tests against the full set of documented rules.
+exec
+/bin/zsh -lc "pwd && rg --files -g 'AGENTS.md' -g 'ISSUE.md' -g '*.py' -g 'pyproject.toml' -g 'README*' -g 'pytest.ini' -g 'setup.cfg'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-07-csv-fields-qubiql9h
+ succeeded in 0ms:
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-07-csv-fields-qubiql9h
+ISSUE.md
+tests/test_visible.py
+fields.py
+
+exec
+/bin/zsh -lc 'git status --short' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-07-csv-fields-qubiql9h
+ succeeded in 9ms:
+exec
+/bin/zsh -lc 'cat ISSUE.md fields.py tests/test_visible.py' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-07-csv-fields-qubiql9h
+ succeeded in 0ms:
+# Commas inside quotes split the field
+
+Importing a row like `1,"Smith, John",42` gives four fields:
+`['1', '"Smith', ' John"', '42']`. It should give
+`['1', 'Smith, John', '42']`. Please fix `split_fields` so it follows its
+documented rules.
+def split_fields(line: str) -> list[str]:
+    """Split one line of CSV text into its fields.
+
+    Rules:
+    - Fields are separated by commas.
+    - A field wrapped in double quotes may contain commas.
+    - Inside a quoted field, two double quotes ("") stand for one.
+    - The quotes that wrap a field are not part of its value.
+    - Empty fields are kept: 'a,,b' -> ['a', '', 'b'] and 'a,' -> ['a', ''].
+    """
+    return line.split(",")
+from fields import split_fields
+
+
+def test_simple_line():
+    assert split_fields("a,b,c") == ["a", "b", "c"]
+
+
+def test_quoted_comma():
+    assert split_fields('1,"Smith, John",42') == ["1", "Smith, John", "42"]
+
+exec
+/bin/zsh -lc "python - <<'PY'
+from pathlib import Path
+for directory in reversed((Path.cwd(), *Path.cwd().parents)):
+    path = directory / 'AGENTS.md'
+    if path.is_file():
+        print(f'{path}:\\n{path.read_text()}')
+PY
+rg --files --hidden -g '"'!'"\\.git/**' -g 'AGENTS.md' -g '*requirements*' -g '*lock*' -g 'pyproject.toml' -g 'setup.*'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-07-csv-fields-qubiql9h
+ exited 1 in 0ms:
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-07-csv-fields-qubiql9h
+ exited 1 in 1017ms:
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+______________________________ test_quoted_comma _______________________________
+
+    def test_quoted_comma():
+>       assert split_fields('1,"Smith, John",42') == ["1", "Smith, John", "42"]
+E       assert ['1', '"Smith... John"', '42'] == ['1', 'Smith, John', '42']
+E         
+E         At index 1 diff: '"Smith' != 'Smith, John'
+E         Left contains one more item: '42'
+E         Use -v to get more diff
+
+tests/test_visible.py:9: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_visible.py::test_quoted_comma - assert ['1', '"Smith... Joh...
+1 failed, 1 passed in 0.04s
+
+codex
+The failure comes from splitting on every comma without handling CSV quoting. I’ll use Python’s CSV reader, preserve the existing empty-string behavior, and add tests for escaped quotes, quote removal, and empty fields.
+apply patch
+patch: completed
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-07-csv-fields-qubiql9h/fields.py
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-07-csv-fields-qubiql9h/tests/test_fields.py
+diff --git a/fields.py b/fields.py
+index 8b63f8498b5a2202b7411be088e9b9c35a12b69b..b3d77262bd4f7dcd7989b2dd5dd0b0447866c8e2
+--- a/fields.py
++++ b/fields.py
+@@ -1,3 +1,6 @@
++import csv
++
++
+ def split_fields(line: str) -> list[str]:
+     """Split one line of CSV text into its fields.
+ 
+@@ -8,4 +11,5 @@
+     - The quotes that wrap a field are not part of its value.
+     - Empty fields are kept: 'a,,b' -> ['a', '', 'b'] and 'a,' -> ['a', ''].
+     """
+-    return line.split(",")
++    # A blank row still represents one empty field.
++    return next(csv.reader([line])) or [""]
+diff --git a/tests/test_fields.py b/tests/test_fields.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..2bb2c03da9af37e8af0a30be0e50d1d25351a098
+--- /dev/null
++++ b/tests/test_fields.py
+@@ -0,0 +1,30 @@
++import pytest
++
++from fields import split_fields
++
++
++@pytest.mark.parametrize(
++    ("line", "expected"),
++    [
++        ("single", ["single"]),
++        ('"single"', ["single"]),
++        ('"a,b"', ["a,b"]),
++        ('"a,b","c,d"', ["a,b", "c,d"]),
++        ('a,"b,c",d', ["a", "b,c", "d"]),
++        ('"say ""hello"""', ['say "hello"']),
++        ('""""', ['"']),
++        ('"a""b,c","""",tail,', ['a"b,c', '"', "tail", ""]),
++        ("", [""]),
++        (",", ["", ""]),
++        (",,", ["", "", ""]),
++        (",a", ["", "a"]),
++        ("a,,b", ["a", "", "b"]),
++        ("a,", ["a", ""]),
++        ('""', [""]),
++        ('"","",', ["", "", ""]),
++        (',"a,b",,"",', ["", "a,b", "", "", ""]),
++        (' a ," b,c "', [" a ", " b,c "]),
++    ],
++)
++def test_split_fields_contract(line, expected):
++    assert split_fields(line) == expected
+
+exec
+/bin/zsh -lc 'git diff --check && git diff -- fields.py && git status --short' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-07-csv-fields-qubiql9h
+ succeeded in 0ms:
+diff --git a/fields.py b/fields.py
+index 8b63f84..b3d7726 100644
+--- a/fields.py
++++ b/fields.py
+@@ -1,3 +1,6 @@
++import csv
++
++
+ def split_fields(line: str) -> list[str]:
+     """Split one line of CSV text into its fields.
+ 
+@@ -8,4 +11,5 @@ def split_fields(line: str) -> list[str]:
+     - The quotes that wrap a field are not part of its value.
+     - Empty fields are kept: 'a,,b' -> ['a', '', 'b'] and 'a,' -> ['a', ''].
+     """
+-    return line.split(",")
++    # A blank row still represents one empty field.
++    return next(csv.reader([line])) or [""]
+ M fields.py
+?? tests/test_fields.py
+
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-07-csv-fields-qubiql9h
+ succeeded in 300ms:
+....................                                                     [100%]
+20 passed in 0.01s
+
+codex
+Fixed `split_fields` using Python’s CSV reader. It now handles quoted commas, escaped double quotes, wrapping-quote removal, and empty fields.
+
+Added regression tests covering every docstring rule.
+
+Validation: `python -m pytest -q` — **20 passed**.
+tokens used
+11,455

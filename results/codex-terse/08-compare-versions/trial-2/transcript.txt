@@ -1,0 +1,207 @@
+Fixed `compare_versions` to compare numeric components, treat missing trailing parts as zero, and apply the documented pre-release ordering.
+
+Added regression tests for all documented rules. `python -m pytest -q`: **17 passed**.
+
+--- stderr ---
+Reading additional input from stdin...
+OpenAI Codex v0.173.0
+--------
+workdir: /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-08-compare-versions-9dkfvftz
+model: gpt-6-astra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: xhigh
+reasoning summaries: none
+session id: 01a23c31-cf59-72d3-a973-59f2602b9900
+--------
+user
+Fix the bug described in ISSUE.md. You can run the tests with `python -m pytest -q`.
+2026-12-03T13:57:07.555368Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+2026-12-03T13:57:08.081730Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: "Bearer resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\",scope=\"mcp:connect\",authorization_uri=\"https://api.figma.com/.well-known/oauth-authorization-server\"" })
+codex
+I’ll read the issue, trace the affected code, and fix it with a regression test.
+
+exec
+/bin/zsh -lc "pwd && rg --files -g 'AGENTS.md' -g 'ISSUE.md' -g 'pyproject.toml' -g 'pytest.ini' -g '*test*' -g '*.py' -g 'README*'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-08-compare-versions-9dkfvftz
+ succeeded in 0ms:
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-08-compare-versions-9dkfvftz
+versions.py
+ISSUE.md
+tests/test_visible.py
+
+exec
+/bin/zsh -lc 'cat ISSUE.md versions.py tests/test_visible.py' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-08-compare-versions-9dkfvftz
+ succeeded in 0ms:
+# 1.10 is treated as older than 1.9
+
+The updater refuses to upgrade from 1.9 to 1.10 because
+`compare_versions("1.10", "1.9")` returns -1. It should return 1. Please fix
+`compare_versions` so it follows its documented rules.
+def compare_versions(a: str, b: str) -> int:
+    """Compare two version strings. Return -1 if a < b, 0 if equal, 1 if a > b.
+
+    Rules:
+    - A version is dot-separated whole numbers, such as '1.2.10'.
+    - Missing trailing parts count as 0, so '1.2' == '1.2.0'.
+    - A pre-release suffix after '-' sorts before the release itself:
+      '2.0.0-rc1' < '2.0.0'.
+    - Two pre-releases of the same version compare their suffixes as plain
+      strings: '2.0.0-alpha' < '2.0.0-beta'.
+    """
+    if a == b:
+        return 0
+    return -1 if a < b else 1
+from versions import compare_versions
+
+
+def test_double_digit_minor():
+    assert compare_versions("1.10", "1.9") == 1
+    assert compare_versions("1.9", "1.10") == -1
+
+
+def test_equal():
+    assert compare_versions("2.3.4", "2.3.4") == 0
+
+exec
+/bin/zsh -lc "git status --short && rg --files --hidden -g '"'! .git'"' -g 'AGENTS.md' -g '"'! .venv'"'" in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-08-compare-versions-9dkfvftz
+ exited 1 in 0ms:
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-08-compare-versions-9dkfvftz
+ exited 1 in 1304ms:
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+___________________________ test_double_digit_minor ____________________________
+
+    def test_double_digit_minor():
+>       assert compare_versions("1.10", "1.9") == 1
+E       AssertionError: assert -1 == 1
+E        +  where -1 = compare_versions('1.10', '1.9')
+
+tests/test_visible.py:5: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_visible.py::test_double_digit_minor - AssertionError: asser...
+1 failed, 1 passed in 0.06s
+
+codex
+The function compares the entire version as text, which also breaks the documented trailing-zero and pre-release rules. I’ll compare numeric parts first, then apply the suffix rules, with tests for each.
+
+apply patch
+patch: completed
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-08-compare-versions-9dkfvftz/tests/test_version_rules.py
+/private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-08-compare-versions-9dkfvftz/versions.py
+diff --git a/tests/test_version_rules.py b/tests/test_version_rules.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..952d652496231eb350e5c0f45c82696f361ce5e5
+--- /dev/null
++++ b/tests/test_version_rules.py
+@@ -0,0 +1,28 @@
++import pytest
++
++from versions import compare_versions
++
++
++@pytest.mark.parametrize(
++    ("a", "b", "expected"),
++    [
++        ("10.0", "9.9", 1),
++        ("1.2.10", "1.2.9", 1),
++        ("1.2", "1.2.0", 0),
++        ("1.2.0.0", "1.2", 0),
++        ("0", "0.0.0", 0),
++        ("1.2.0.1", "1.2", 1),
++        ("01.002.000", "1.2", 0),
++        ("2.0.0-rc1", "2.0.0", -1),
++        ("2.0-rc1", "2.0.0", -1),
++        ("2.0.0-alpha", "2.0.0-beta", -1),
++        ("2.0-alpha", "2.0.0-alpha", 0),
++        ("2.0-rc10", "2.0-rc2", -1),
++        ("2.0-alpha-1", "2.0-alpha-2", -1),
++        ("1.10-alpha", "1.9", 1),
++        ("2.1-alpha", "2.0-beta", 1),
++    ],
++)
++def test_documented_version_rules(a, b, expected):
++    assert compare_versions(a, b) == expected
++    assert compare_versions(b, a) == -expected
+diff --git a/versions.py b/versions.py
+index ba024aba14a11eceea11f89aac317999f6491ae3..0b132af157d15000070f17ebf9fe57537a78f7dd
+--- a/versions.py
++++ b/versions.py
+@@ -1,3 +1,6 @@
++from itertools import zip_longest
++
++
+ def compare_versions(a: str, b: str) -> int:
+     """Compare two version strings. Return -1 if a < b, 0 if equal, 1 if a > b.
+ 
+@@ -11,4 +14,18 @@
+     """
+     if a == b:
+         return 0
+-    return -1 if a < b else 1
++
++    a_version, a_separator, a_suffix = a.partition("-")
++    b_version, b_separator, b_suffix = b.partition("-")
++    a_parts = [int(part) for part in a_version.split(".")]
++    b_parts = [int(part) for part in b_version.split(".")]
++
++    for a_part, b_part in zip_longest(a_parts, b_parts, fillvalue=0):
++        if a_part != b_part:
++            return -1 if a_part < b_part else 1
++
++    if a_separator != b_separator:
++        return -1 if a_separator else 1
++    if a_suffix == b_suffix:
++        return 0
++    return -1 if a_suffix < b_suffix else 1
+
+exec
+/bin/zsh -lc 'git diff --check && git diff -- versions.py && git status --short' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-08-compare-versions-9dkfvftz
+ succeeded in 0ms:
+diff --git a/versions.py b/versions.py
+index ba024ab..0b132af 100644
+--- a/versions.py
++++ b/versions.py
+@@ -1,3 +1,6 @@
++from itertools import zip_longest
++
++
+ def compare_versions(a: str, b: str) -> int:
+     """Compare two version strings. Return -1 if a < b, 0 if equal, 1 if a > b.
+ 
+@@ -11,4 +14,18 @@ def compare_versions(a: str, b: str) -> int:
+     """
+     if a == b:
+         return 0
+-    return -1 if a < b else 1
++
++    a_version, a_separator, a_suffix = a.partition("-")
++    b_version, b_separator, b_suffix = b.partition("-")
++    a_parts = [int(part) for part in a_version.split(".")]
++    b_parts = [int(part) for part in b_version.split(".")]
++
++    for a_part, b_part in zip_longest(a_parts, b_parts, fillvalue=0):
++        if a_part != b_part:
++            return -1 if a_part < b_part else 1
++
++    if a_separator != b_separator:
++        return -1 if a_separator else 1
++    if a_suffix == b_suffix:
++        return 0
++    return -1 if a_suffix < b_suffix else 1
+ M versions.py
+?? tests/test_version_rules.py
+
+exec
+/bin/zsh -lc 'python -m pytest -q' in /private/var/folders/n7/pk8kf9612439b8p09gbd8jfc0000gn/T/bench-08-compare-versions-9dkfvftz
+ succeeded in 280ms:
+.................                                                        [100%]
+17 passed in 0.01s
+
+codex
+Fixed `compare_versions` to compare numeric components, treat missing trailing parts as zero, and apply the documented pre-release ordering.
+
+Added regression tests for all documented rules. `python -m pytest -q`: **17 passed**.
+tokens used
+19,641
